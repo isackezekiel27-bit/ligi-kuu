@@ -1,0 +1,1422 @@
+<!doctype html>
+<html lang="sw"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#06163a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<style>html,body{margin:0;background:#06163a}</style>
+</head><body>
+<title>Ligi Kuu Sim</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one column app. Menu (pick club) -> Hub (table + next fixture) -> Match (HD canvas pitch).
+   Look: floodlit night, Tanzanian flag palette (green, yellow, blue) on deep ink. Single committed dark look. */
+:root{
+  --bg:#0a1620; --panel:#112431; --panel2:#17303f; --line:#244456;
+  --ink:#eaf2f7; --mute:#8fa8b6;
+  --yellow:#fcd116; --green:#1eb53a; --blue:#00a3dd; --red:#e5484d;
+  --disp:'Barlow Condensed','Arial Narrow',Impact,sans-serif;
+  --body:'Barlow',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 var(--body);
+  padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1040px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+h1,h2,h3{font-family:var(--disp);font-weight:800;letter-spacing:.02em;text-transform:uppercase;margin:0;text-wrap:balance}
+h1{font-size:clamp(2.4rem,7vw,4.2rem);line-height:.95}
+h2{font-size:1.5rem}
+h3{font-size:1.1rem;color:var(--mute)}
+button{font:inherit;cursor:pointer;border:0;color:inherit}
+button:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.btn{font-family:var(--disp);font-weight:700;font-size:1.15rem;letter-spacing:.04em;text-transform:uppercase;padding:12px 22px;border-radius:6px;background:var(--yellow);color:#14202a}
+.btn:hover{filter:brightness(1.08)}
+.btn.ghost{background:transparent;border:2px solid var(--line);color:var(--ink)}
+.btn.ghost:hover{border-color:var(--mute)}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.stripe{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--green) 0 38%,var(--yellow) 38% 46%,#111 46% 54%,var(--yellow) 54% 62%,var(--blue) 62%)}
+.eyebrow{font-family:var(--disp);font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--yellow);font-size:.95rem}
+.lead{color:var(--mute);max-width:60ch;margin:8px 0 0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;min-width:0}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+
+/* menu */
+.clubs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.club{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:center;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.club:hover{background:var(--panel2);border-color:var(--mute)}
+.badge{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-family:var(--disp);font-weight:800;font-size:1.05rem;border:3px solid;letter-spacing:.02em}
+.club b{font-family:var(--disp);font-size:1.2rem;text-transform:uppercase;letter-spacing:.02em;display:block;line-height:1.1}
+.club small{color:var(--mute)}
+.stars{color:var(--yellow);letter-spacing:2px;font-size:.8rem}
+
+/* hub */
+.hub{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px}
+@media(max-width:820px){.hub{grid-template-columns:minmax(0,1fr)}}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:.95rem}
+th{font-family:var(--disp);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);text-align:right;padding:6px 8px;font-size:.85rem;border-bottom:1px solid var(--line)}
+td{text-align:right;padding:7px 8px;border-bottom:1px solid #1a3342}
+th:nth-child(2),td:nth-child(2){text-align:left}
+td:first-child{text-align:center;font-weight:600;color:var(--mute);position:relative;width:34px}
+td.t{white-space:nowrap}
+td.t i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:-1px;border:2px solid}
+tr.me td{background:#1c3b4d;font-weight:600}
+tr.z-up td:first-child::before{content:"";position:absolute;left:0;top:4px;bottom:4px;width:4px;border-radius:2px;background:var(--green)}
+tr.z-dn td:first-child::before{content:"";position:absolute;left:0;top:4px;bottom:4px;width:4px;border-radius:2px;background:var(--red)}
+td.pts{font-weight:800;color:var(--yellow)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--mute);font-size:.85rem;margin-top:10px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.fix{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0}
+.fix .side{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1;text-align:center;min-width:0;font-family:var(--disp);font-weight:700;text-transform:uppercase;font-size:1.05rem;line-height:1.1}
+.fix .side .badge{width:56px;height:56px}
+.fix .vs{font-family:var(--disp);font-weight:800;color:var(--mute);font-size:1.4rem}
+.res{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;font-size:.92rem}
+.res li{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;padding:5px 0;border-bottom:1px solid #1a3342;font-variant-numeric:tabular-nums}
+.res li span:first-child{text-align:right}
+.res li b{font-family:var(--disp);font-size:1.1rem;letter-spacing:.05em;color:var(--yellow)}
+.res li.me{color:var(--yellow)}
+select{font:inherit;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:9px 10px}
+
+/* match */
+.hud{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.hud .tm{display:flex;align-items:center;gap:10px;font-family:var(--disp);font-weight:800;text-transform:uppercase;font-size:1.25rem;min-width:0}
+.hud .tm.r{justify-content:flex-end;text-align:right}
+.hud .tm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hud .badge{width:38px;height:38px;font-size:.68rem;border-width:3px;flex:none}
+.hud .sc{font-family:var(--disp);font-weight:800;font-size:2.2rem;line-height:1;text-align:center;font-variant-numeric:tabular-nums;min-width:120px}
+.hud .sc small{display:block;font-size:.95rem;color:var(--yellow);letter-spacing:.12em}
+.stage{position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#0c2a1b;touch-action:none}
+canvas{display:block;width:100%;height:auto}
+.banner{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font-family:var(--disp);font-weight:800;text-transform:uppercase;font-size:clamp(2rem,9vw,5rem);letter-spacing:.04em;text-shadow:0 4px 24px #000a;color:var(--yellow);text-align:center;padding:0 12px}
+.banner[hidden]{display:none}
+.over{position:absolute;inset:0;background:#0a1620ee;display:grid;place-items:center;padding:16px}
+.over[hidden]{display:none}
+.over .card{text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center;max-width:420px}
+.over .big{font-family:var(--disp);font-weight:800;font-size:clamp(2.6rem,10vw,4.5rem);line-height:1}
+.over ul{list-style:none;margin:0;padding:0;color:var(--mute);font-size:.95rem}
+.controls{display:none;justify-content:space-between;align-items:center;gap:16px;user-select:none;-webkit-user-select:none;touch-action:none}
+@media(pointer:coarse){.controls{display:flex}.keyhint{display:none}}
+.joy{width:132px;height:132px;border-radius:50%;background:#ffffff12;border:2px solid #ffffff30;position:relative;flex:none}
+.joy i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:#ffffff40;border:2px solid #ffffff70}
+.acts{display:flex;gap:14px}
+.act{width:84px;height:84px;border-radius:50%;font-family:var(--disp);font-weight:800;font-size:1.1rem;letter-spacing:.05em;text-transform:uppercase;touch-action:none}
+.act.pass{background:var(--blue);color:#06202b}
+.act.shoot{background:var(--yellow);color:#14202a}
+.act:active{filter:brightness(1.25)}
+.keyhint{color:var(--mute);font-size:.92rem}
+.keyhint kbd{font:inherit;font-weight:600;background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:1px 7px;color:var(--ink)}
+.note{color:var(--mute);font-size:.88rem}
+
+/* squad */
+.squad{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:820px){.squad{grid-template-columns:minmax(0,1fr)}}
+.lp{position:relative;aspect-ratio:68/86;border-radius:10px;border:1px solid var(--line);overflow:hidden;
+  background:repeating-linear-gradient(0deg,#35a053 0 11.1%,#2f8f4a 11.1% 22.2%)}
+.lp::before{content:"";position:absolute;inset:3%;border:2px solid #ffffffb0;border-radius:2px}
+.lp::after{content:"";position:absolute;left:3%;right:3%;top:50%;border-top:2px solid #ffffffb0}
+.slot{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;background:none;z-index:1;width:74px}
+.slot b{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-family:var(--disp);font-size:1.1rem;background:var(--yellow);color:#14202a;border:3px solid #fff}
+.slot span{font-size:.72rem;font-weight:600;background:#0a1620cc;padding:1px 6px;border-radius:3px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.slot.sel b{box-shadow:0 0 0 4px var(--blue)}
+.slot.off b{background:#f0a35e}
+.prow{display:grid;grid-template-columns:44px 1fr 90px 34px 30px;gap:8px;align-items:center;padding:7px 8px;border-bottom:1px solid #1a3342;cursor:pointer;border-radius:6px}
+.prow:hover{background:var(--panel2)}
+.prow.xi{border-left:4px solid var(--green)}
+.prow.pick{background:#1c3b4d}
+.prow .n{color:var(--mute);font-variant-numeric:tabular-nums}
+.prow .pos{color:var(--mute);font-size:.82rem}
+.prow b{font-family:var(--disp);font-size:1.1rem;color:var(--yellow);text-align:right}
+.prow input{font:inherit;width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--blue);border-radius:4px;padding:3px 6px}
+.mini{background:transparent;color:var(--mute);border-radius:4px;padding:2px}
+.mini:hover{color:var(--ink);background:var(--line)}
+details.imp{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+details.imp summary{cursor:pointer;font-family:var(--disp);font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--yellow)}
+textarea{width:100%;font:.9rem/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px;margin:8px 0}
+.msg{min-height:1.4em;color:var(--yellow);font-size:.92rem;margin-bottom:6px}
+.who{font-family:var(--disp);font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--yellow);font-size:1.05rem;min-height:1.4em}
+/* caf */
+.tie{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;padding:9px 0;border-bottom:1px solid #1a3342;align-items:center;font-variant-numeric:tabular-nums}
+.tie .a{text-align:right}
+.tie .a,.tie .b{font-weight:500}
+.tie .w{font-weight:800;color:var(--ink)}
+.tie.me{color:var(--yellow)}
+.tie .sc{font-family:var(--disp);font-weight:800;font-size:1.2rem;letter-spacing:.05em;text-align:center;min-width:84px}
+.tie small{display:block;color:var(--mute);font-weight:400;font-size:.75rem;letter-spacing:0;font-family:var(--body)}
+.trophy{font-family:var(--disp);font-weight:800;font-size:2.4rem;color:var(--yellow);text-transform:uppercase;line-height:1}
+.act.sprint{background:var(--green);color:#04210d}
+#v-match .hud,#v-match .who{display:none}
+.act{width:76px;height:76px;font-size:1rem}
+
+body.fs{padding:0;overflow:hidden}
+body.fs .stripe{display:none}
+body.fs #v-match{position:fixed;inset:0;z-index:50;background:#000;flex-direction:column!important;justify-content:center;align-items:center;gap:0!important}
+body.fs .stage{width:min(100vw,calc(100vh*16/9));border:0;border-radius:0}
+body.fs .keyhint{display:none}
+.stage .controls{position:absolute;left:0;right:0;bottom:0;align-items:flex-end;padding:0 max(14px,env(safe-area-inset-left,0px)) 12px max(14px,env(safe-area-inset-left,0px));pointer-events:none;z-index:5}
+.stage .controls>*{pointer-events:auto}
+.joy{width:118px;height:118px}
+.joy i{width:50px;height:50px;margin:-25px 0 0 -25px}
+.acts{display:grid;grid-template-columns:repeat(3,62px);gap:9px}
+.act{width:62px;height:62px;font-size:.72rem;letter-spacing:0}
+.act.long{background:#8b5cf6;color:#fff}
+.act.tack{background:var(--red);color:#fff}
+.act.swt{background:#5b7a8c;color:#fff}
+.sys{position:absolute;top:13.5%;left:1.4%;display:flex;gap:6px;z-index:6}
+.sysb{font-family:var(--disp);font-weight:700;letter-spacing:.05em;text-transform:uppercase;font-size:.85rem;background:#0a1620cc;border:1px solid #ffffff40;border-radius:6px;padding:5px 9px;color:#fff}
+.rot{display:none}
+@media(orientation:portrait){
+  body.fs .stage .controls{position:fixed;bottom:0;padding-bottom:16px}
+  body.fs .rot{display:block;position:fixed;top:10px;left:0;right:0;text-align:center;color:var(--yellow);font-family:var(--disp);font-weight:700;letter-spacing:.05em;text-transform:uppercase;z-index:60}
+}
+
+/* ===== Broadcast-style refresh: blue stadium UI, glass controls, player cards, rewards ===== */
+:root{--bg:#06163a;--panel:#0d2a5e;--panel2:#16408a;--line:#2a5ba8;--ink:#f1f6ff;--mute:#9db7de;--blue:#38b6ff}
+body{background:radial-gradient(ellipse at 50% -10%,#1d4fa8 0,#0b2354 45%,#050f27 100%) fixed,var(--bg)}
+h1,h2{font-style:italic}
+.panel{background:linear-gradient(180deg,#133977,#0c2759);border-color:#2f63b5}
+.btn{border-radius:5px;box-shadow:0 3px 0 #9c7d00}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #9c7d00}
+.btn.ghost{background:#1a4aa0;border:0;box-shadow:0 3px 0 #0a2250;color:#fff}
+.btn.ghost:hover{background:#2257bd}
+.btn.ghost.on{background:var(--yellow);color:#14202a;box-shadow:0 3px 0 #9c7d00}
+.club{background:linear-gradient(180deg,#133977,#0c2759);border-color:#2f63b5}
+.club:hover{background:#1b4a9a}
+tr.me td{background:#1d4a98}
+.stripe{display:block}
+.wallet{display:flex;gap:8px;align-items:center}
+.pill{display:flex;align-items:center;gap:8px;background:#0a2150;border:1px solid var(--line);border-radius:6px;padding:3px 12px 3px 6px;font-family:var(--disp);font-weight:800;font-size:1.25rem;font-variant-numeric:tabular-nums}
+.coin,.xpi{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;font-style:normal}
+.coin{background:radial-gradient(circle at 35% 30%,#fff0a0,#e8ae00);border:2px solid #b27c00}
+.xpi{background:radial-gradient(circle at 35% 30%,#b9a4ff,#6b45e0);border:2px solid #4a2bb0;font:800 .55rem var(--disp);color:#fff}
+.coin.sm,.xpi.sm{width:16px;height:16px;border-width:1.5px;font-size:.46rem;vertical-align:-3px}
+
+/* match controls: glass A / B / C like a console pad */
+.stage .controls{align-items:flex-end}
+.abc{position:relative;width:212px;height:164px;flex:none}
+.abc .act{position:absolute;width:68px;height:68px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.5);color:#fff;font-family:var(--disp);letter-spacing:.04em;text-transform:uppercase;line-height:1;backdrop-filter:blur(2px)}
+.abc .act b{font-weight:800;font-size:1.7rem;line-height:.9}
+.abc .act small{font-size:.62rem;font-weight:700;letter-spacing:.06em;opacity:.95}
+.abc .act:active{background:rgba(255,255,255,.34)}
+.abc .a{right:0;bottom:0}
+.abc .c{right:0;bottom:76px}
+.abc .b{right:80px;bottom:30px}
+.abc .s{width:46px;height:46px;right:86px;bottom:106px;font-size:.62rem;font-weight:700;background:rgba(30,181,58,.3);border-color:rgba(120,255,150,.7)}
+.joy{background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.4)}
+.joy i{background:rgba(255,255,255,.3);border-color:rgba(255,255,255,.6)}
+.sys{position:absolute;inset:0;display:block;pointer-events:none;gap:0}
+.sys .sysb{pointer-events:auto;position:absolute}
+#bPause{left:1.4%;top:2.1%;width:3.4%;height:6.75%;min-width:30px;padding:0;font-size:0;background:transparent;border:0;border-radius:6px}
+#bPause::before,#bPause::after{content:"";position:absolute;top:28%;bottom:28%;width:16%;background:#fff;border-radius:1px}
+#bPause::before{left:30%}#bPause::after{right:30%}
+#bFull{right:1.4%;top:2.1%}
+@media(pointer:fine){.abc .act b{font-size:1.4rem}}
+
+/* full-time report with rewards */
+.over{background:rgba(4,14,40,.84);overflow:auto;align-items:center}
+.rep{width:min(96%,780px);display:flex;flex-direction:column;gap:10px;margin:auto}
+.rtop{display:grid;grid-template-columns:auto 1fr auto 1fr auto;align-items:center;gap:10px;background:linear-gradient(180deg,#1b52b8,#0d2d6e);border:1px solid var(--line);border-radius:10px;padding:8px 14px}
+.rtop b{font-family:var(--disp);font-weight:800;text-transform:uppercase;font-size:clamp(1rem,3vw,1.4rem);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rtop #oNB{text-align:right}
+.rsc{text-align:center}
+.rsc span{display:block;font:800 clamp(1.8rem,6vw,2.6rem)/1 var(--disp);font-variant-numeric:tabular-nums}
+.rsc small{color:var(--mute);font-weight:600}
+.rmid{display:grid;grid-template-columns:1.3fr 1fr;gap:10px}
+@media(max-width:560px){.rmid{grid-template-columns:minmax(0,1fr)}}
+.rbox{background:rgba(13,42,94,.92);border:1px solid var(--line);border-radius:8px;padding:8px 12px;text-align:left;min-width:0}
+.rbox h3{margin-bottom:4px;font-size:.95rem}
+.rw{display:grid;grid-template-columns:1fr auto auto;gap:14px;align-items:center;padding:4px 0;border-bottom:1px solid #1d4590;font:700 clamp(.8rem,2.3vw,1rem)/1.2 var(--disp);letter-spacing:.03em;text-transform:uppercase}
+.rw em{font-style:normal;display:flex;align-items:center;gap:5px;min-width:54px;justify-content:flex-end;font-variant-numeric:tabular-nums}
+.rw.tot{color:var(--yellow);border-bottom:0}
+#oGoals{color:var(--ink);font-size:.9rem}
+#oGoals li{padding:3px 0;border-bottom:1px solid #1d4590}
+.rbot{display:flex;justify-content:space-between;align-items:center;gap:10px}
+
+/* squad: player cards */
+.lp{background:repeating-linear-gradient(0deg,#2f9a4c 0 11.1%,#278a42 11.1% 22.2%);border-color:#2f63b5;box-shadow:inset 0 0 60px #0006}
+.slot{width:15.5%;max-width:66px;aspect-ratio:3/4;padding:0;gap:0;justify-content:flex-start;border-radius:8px 8px 14px 14px;overflow:hidden;font-size:12px;box-shadow:0 5px 10px #0008;background:linear-gradient(165deg,var(--c1),var(--c2));border:2px solid var(--ed);color:#fff}
+@media(max-width:480px){.slot{font-size:9.5px}}
+.tier-g{--c1:#ffe27a;--c2:#c9961f;--ed:#fff2b8}
+.tier-s{--c1:#d3e8ff;--c2:#6e9fdc;--ed:#eef6ff}
+.tier-b{--c1:#e5a96e;--c2:#9b5a2a;--ed:#f6c999}
+.slot.sel{box-shadow:0 0 0 4px var(--blue),0 5px 10px #0008}
+.slot.off{outline:2px dashed #ffb067;outline-offset:2px}
+.slot .ov{position:absolute;left:3px;top:3px;width:1.9em;height:1.9em;border-radius:50%;background:#10244f;color:#fff;border:2px solid var(--ed);display:grid;place-items:center;font:800 1em var(--disp);font-style:normal}
+.slot .ps{z-index:2;position:absolute;right:3px;bottom:2.1em;font:700 .74em var(--disp);font-style:normal;background:#0b1d44;color:#fff;border-radius:3px;padding:0 4px}
+.slot .av{position:absolute;left:12%;right:12%;top:12%;bottom:24%;text-decoration:none;background:radial-gradient(circle at 50% 30%,var(--sk) 0 19%,transparent 20%),radial-gradient(ellipse at 50% 98%,var(--kt) 0 46%,transparent 47%)}
+.slot span{position:absolute;left:0;right:0;bottom:0;background:rgba(11,29,68,.92);color:#fff;font:700 .8em var(--body);padding:2px;text-align:center;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:0;max-width:none}
+.subhd{font:700 .95rem var(--disp);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);padding:2px 8px 6px}
+.prow{min-width:0;grid-template-columns:44px minmax(0,1fr) 84px 40px 30px}
+.prow>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prow b{font-size:1rem;text-align:center;border-radius:6px;padding:1px 0;color:#10244f}
+.prow b.t-g{background:linear-gradient(165deg,#ffe27a,#d1a02a)}
+.prow b.t-s{background:linear-gradient(165deg,#d3e8ff,#7fa9e0)}
+.prow b.t-b{background:linear-gradient(165deg,#e5a96e,#b06c37)}
+.prow.cm{grid-template-columns:36px minmax(0,1fr) 40px 30px auto}
+.prow.cm .pos{display:none}
+.mini.up{background:#1a4aa0;color:#fff;padding:3px 8px;border-radius:5px;font:700 .85rem var(--disp);white-space:nowrap}
+.mini.up:hover{background:#2257bd}
+.mini.up[disabled]{opacity:.4;cursor:not-allowed}
+</style>
+
+<div class="wrap" id="app">
+  <div class="stripe"></div>
+
+  <section id="v-menu">
+    <div class="eyebrow">NBC Premier League &middot; Ligi Kuu Tanzania Bara</div>
+    <h1>Ligi Kuu Sim</h1>
+    <p class="lead">Chagua klabu, ucheze msimu mzima wa mechi 30 dhidi ya timu 15 za ligi. Unacheza mechi zako mwenyewe uwanjani, na matokeo ya mechi nyingine yanahesabiwa kulingana na uwezo wa kila timu.</p>
+    <div class="row" style="margin:16px 0" id="continueRow" hidden>
+      <button class="btn" id="btnContinue">Endelea na msimu</button>
+      <span class="note" id="contInfo"></span>
+    </div>
+    <h3 style="margin:22px 0 10px">Chagua klabu yako</h3>
+    <div class="clubs" id="clubs"></div>
+    <p class="note" style="margin-top:16px">Timu ni zile 16 za msimu wa 2025/26. Uwezo wa kila klabu ni makadirio yangu kulingana na nafasi zao kwenye ligi, na unaweza kuubadilisha kwenye orodha ya <code>TEAMS</code> ndani ya msimbo.</p>
+  </section>
+
+  <section id="v-hub" hidden>
+    <div class="top">
+      <div>
+        <div class="eyebrow" id="hubRound"></div>
+        <h2 id="hubTitle" style="font-size:2.4rem"></h2>
+      </div>
+      <div class="row"><div class="wallet"></div><button class="btn ghost" id="btnSquad">Kikosi</button><button class="btn ghost" id="btnMenu">Badili klabu</button></div>
+    </div>
+    <div class="hub" style="margin-top:16px">
+      <div class="panel">
+        <h3 style="margin-bottom:8px">Msimamo wa ligi</h3>
+        <div class="tbl"><table id="tbl"></table></div>
+        <div class="legend"><span><i style="background:var(--green)"></i>Nafasi za Afrika</span><span><i style="background:var(--red)"></i>Kushuka daraja</span></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:20px;min-width:0">
+        <div class="panel" id="nextCard"></div>
+        <div class="panel">
+          <h3 style="margin-bottom:8px" id="lastTitle">Matokeo ya raundi iliyopita</h3>
+          <ul class="res" id="lastRes"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="v-squad" hidden>
+    <div class="top">
+      <div><div class="eyebrow">Kikosi na mfumo</div><h2 id="sqTitle" style="font-size:2.4rem"></h2></div>
+      <div class="row"><div class="wallet"></div><button class="btn ghost" id="sqBack">Rudi</button></div>
+    </div>
+    <div class="row" style="margin:14px 0">
+      <label class="note" for="fSel">Mfumo</label><select id="fSel"></select>
+      <button class="btn ghost" id="sqAuto">Chagua kikosi bora</button><button class="btn ghost" id="sqCoach">Makocha</button>
+      <span class="note" id="sqStr"></span>
+    </div>
+    <div class="squad">
+      <div class="lp" id="lp"></div>
+      <div class="panel">
+        <div class="msg" id="sqMsg"></div>
+        <div id="plist"></div>
+        <details class="imp"><summary>Ingiza orodha ya wachezaji</summary>
+          <p class="note">Bandika mchezaji mmoja kwa kila mstari, kwa mfano: <code>10|Jina Kamili|MF</code>. Nafasi ni GK, DF, MF au FW. Orodha hii inachukua nafasi ya kikosi cha sasa.</p>
+          <textarea id="impTxt" rows="7" placeholder="1|Jina Moja|GK&#10;3|Jina Mbili|DF&#10;8|Jina Tatu|MF&#10;9|Jina Nne|FW"></textarea>
+          <button class="btn" id="impGo">Weka orodha</button>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section id="v-caf" hidden>
+    <div class="top">
+      <div><div class="eyebrow" id="cafStage"></div><h2 id="cafTitle" style="font-size:2.4rem"></h2></div>
+      <button class="btn ghost" id="cafBack">Rudi kwenye ligi</button>
+    </div>
+    <div class="hub" style="margin-top:16px">
+      <div class="panel"><h3 id="cafCurT" style="margin-bottom:6px"></h3><div id="cafCur"></div></div>
+      <div style="display:flex;flex-direction:column;gap:20px;min-width:0">
+        <div class="panel" id="cafAct"></div>
+        <div class="panel"><h3 style="margin-bottom:6px">Hatua zilizopita</h3><div id="cafPast"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="v-match" hidden style="display:flex;flex-direction:column;gap:12px">
+    <div class="hud">
+      <div class="tm"><div class="badge" id="hA"></div><span id="hAn"></span></div>
+      <div class="sc"><span id="hScore">0 - 0</span><small id="hClock">0'</small></div>
+      <div class="tm r"><span id="hBn"></span><div class="badge" id="hB"></div></div>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="cv"></canvas>
+      <div class="banner" id="banner" hidden></div>
+      <div class="over" id="over" hidden>
+        <div class="rep">
+          <div class="rtop"><div class="badge" id="oBA"></div><b id="oNA"></b><div class="rsc"><span id="oScore"></span><small>90:00 &middot; Mpira umekwisha</small></div><b id="oNB"></b><div class="badge" id="oBB"></div></div>
+          <div class="rmid">
+            <div class="rbox"><h3>Zawadi</h3><div id="oRewards"></div></div>
+            <div class="rbox"><h3>Magoli</h3><ul id="oGoals"></ul></div>
+          </div>
+          <div class="rbot"><span class="note" id="oTeams"></span><button class="btn" id="btnDone">Endelea</button></div>
+        </div>
+      </div>
+      <div class="sys"><button class="sysb" id="bPause">Pumzika</button><button class="sysb" id="bFull">Skrini nzima</button></div>
+      <div class="controls" id="controls">
+        <div class="joy" id="joy"><i id="knob"></i></div>
+        <div class="abc">
+          <button class="act s sprint" id="bSprint">Kasi</button>
+          <button class="act c" id="bLong"><b>C</b><small id="lC">Mrefu</small></button>
+          <button class="act b" id="bPass"><b>B</b><small id="lB">Pasi</small></button>
+          <button class="act a" id="bShoot"><b>A</b><small id="lA">Shuti</small></button>
+        </div>
+      </div>
+    </div>
+    <div class="rot">Zungusha simu iwe mlalo kwa uchezaji bora</div>
+    <div class="who" id="who"></div>
+    <div class="keyhint">Unashambulia kuelekea kulia. <kbd>WASD</kbd> au mishale kusogea &middot; <kbd>Nafasi</kbd> pasi (shikilia = pasi ya mbele; bila mpira = badili mchezaji) &middot; <kbd>Z</kbd> shuti (shikilia kwa nguvu zaidi; bila mpira = kukwatua) &middot; <kbd>Shift</kbd> kasi</div>
+  </section>
+</div>
+
+<script>
+'use strict';
+/* ---------- Data ---------- */
+const W = 105, H = 68, GOAL_HALF = 3.66;
+const TEAMS = [
+  {id:'yanga',  name:'Young Africans',      short:'YAN', city:'Dar es Salaam', stadium:'Benjamin Mkapa',    c1:'#fcd116', c2:'#0b7a3b', r:.90},
+  {id:'simba',  name:'Simba',               short:'SIM', city:'Dar es Salaam', stadium:'KMC Complex',        c1:'#d71920', c2:'#ffffff', r:.88},
+  {id:'azam',   name:'Azam',                short:'AZM', city:'Dar es Salaam', stadium:'Chamazi',            c1:'#1c5bd8', c2:'#ffffff', r:.82},
+  {id:'singida',name:'Singida Black Stars', short:'SBS', city:'Singida',       stadium:'Liti',               c1:'#2a2a2e', c2:'#e8e8e8', r:.76},
+  {id:'tra',    name:'TRA United',          short:'TRA', city:'Tabora',        stadium:'Ali Hassan Mwinyi',  c1:'#f2a900', c2:'#1b3a6b', r:.68},
+  {id:'coastal',name:'Coastal Union',       short:'CUN', city:'Tanga',         stadium:'Mkwakwani',          c1:'#0e8a7a', c2:'#fcd116', r:.64},
+  {id:'jkt',    name:'JKT Tanzania',        short:'JKT', city:'Dar es Salaam', stadium:'Isamuhyo',           c1:'#2e7d32', c2:'#f1f1f1', r:.62},
+  {id:'namungo',name:'Namungo',             short:'NAM', city:'Lindi',         stadium:'Majaliwa',           c1:'#e8e8e8', c2:'#c62828', r:.62},
+  {id:'fountain',name:'Fountain Gate',      short:'FGT', city:'Babati',        stadium:'Tanzanite Kwaraa',   c1:'#00a3dd', c2:'#ffffff', r:.62},
+  {id:'pamba',  name:'Pamba Jiji',          short:'PAM', city:'Mwanza',        stadium:'CCM Kirumba',        c1:'#f4f4f4', c2:'#1b8a3a', r:.60},
+  {id:'mashujaa',name:'Mashujaa',           short:'MSH', city:'Kigoma',        stadium:'Lake Tanganyika',    c1:'#8e24aa', c2:'#ffffff', r:.58},
+  {id:'dodoma', name:'Dodoma Jiji',         short:'DOD', city:'Dodoma',        stadium:'Jamhuri Dodoma',     c1:'#e53935', c2:'#fcd116', r:.58},
+  {id:'prisons',name:'Prisons',             short:'PRI', city:'Mbeya',         stadium:'Sokoine',            c1:'#6d4c41', c2:'#fcd116', r:.57},
+  {id:'mbeya',  name:'Mbeya City',          short:'MBC', city:'Mbeya',         stadium:'Sokoine',            c1:'#7cb342', c2:'#263238', r:.56},
+  {id:'kmc',    name:'KMC',                 short:'KMC', city:'Dar es Salaam', stadium:'KMC Complex',        c1:'#ff7043', c2:'#263238', r:.55},
+  {id:'mtibwa', name:'Mtibwa Sugar',        short:'MTB', city:'Morogoro',      stadium:'Jamhuri Morogoro',   c1:'#43a047', c2:'#ffffff', r:.55},
+];
+const T = Object.fromEntries(TEAMS.map(t => [t.id, t]));
+const $ = s => document.querySelector(s);
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const rnd = (a,b) => a + Math.random()*(b-a);
+function hash(str){ let h = 2166136261; for(const c of str){ h ^= c.charCodeAt(0); h = Math.imul(h,16777619); } return (h>>>0)/4294967295; }
+const shuffle = a => { a = a.slice(); for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; };
+
+/* Wallet: coins and XP persist across seasons and clubs */
+const WK = 'ligi-kuu-wallet-v1';
+let wallet = {coins:500, xp:60};
+try{ const w = JSON.parse(localStorage.getItem(WK)); if(w && typeof w.coins==='number') wallet = w; }catch(e){}
+function saveWallet(){ try{ localStorage.setItem(WK, JSON.stringify(wallet)); }catch(e){} }
+function renderWallet(){
+  document.querySelectorAll('.wallet').forEach(el => { el.innerHTML = `<span class="pill"><i class="coin"></i>${wallet.coins}</span><span class="pill"><i class="xpi">XP</i>${wallet.xp}</span>`; });
+}
+
+/* Foreign CAF clubs: ratings and colours are approximations */
+const FOREIGN = {
+  CL: [['ahly','Al Ahly','AHL','#d71920','#ffffff',.93],['sundowns','Mamelodi Sundowns','SUN','#ffd400','#0a4da2',.93],['pyramids','Pyramids','PYR','#67b7e8','#ffffff',.88],
+       ['wydad','Wydad AC','WAC','#d71920','#ffffff',.87],['esperance','Esp\u00e9rance de Tunis','EST','#fcd116','#d71920',.86],['orlando','Orlando Pirates','ORL','#101010','#ffffff',.85],
+       ['mazembe','TP Mazembe','TPM','#222222','#f4f4f4',.82],['hilal','Al Hilal Omdurman','HIL','#1f4fb8','#ffffff',.78],['belouizdad','CR Belouizdad','CRB','#d71920','#ffffff',.78],
+       ['petro','Petro de Luanda','PET','#fcd116','#111111',.78],['mcalger','MC Alger','MCA','#1b8a3a','#d71920',.76],['asec','ASEC Mimosas','ASE','#fcd116','#111111',.72],
+       ['merrikh','Al Merrikh','MER','#d71920','#ffffff',.72],['horoya','Horoya AC','HOR','#f4f4f4','#d71920',.70]],
+  CC: [['berkane','RS Berkane','BER','#ff7a00','#ffffff',.84],['zamalek','Zamalek','ZAM','#f4f4f4','#d71920',.83],['raja','Raja Casablanca','RAJ','#1b8a3a','#ffffff',.83],
+       ['chiefs','Kaizer Chiefs','KAI','#fcd116','#111111',.80],['almasry','Al Masry','MAS','#1b8a3a','#111111',.76],['usmalger','USM Alger','USM','#d71920','#111111',.76],
+       ['etoile','\u00c9toile du Sahel','ETO','#d71920','#ffffff',.74],['sfaxien','CS Sfaxien','CSS','#111111','#ffffff',.74],['malien','Stade Malien','MAL','#d71920','#ffffff',.72],
+       ['constantine','CS Constantine','CSC','#1b8a3a','#ffffff',.72],['enyimba','Enyimba','ENY','#1c5bd8','#ffffff',.70],['setif','ES S\u00e9tif','ESS','#f4f4f4','#111111',.70],
+       ['rivers','Rivers United','RIV','#1b8a3a','#ffffff',.66],['djoliba','Djoliba AC','DJO','#d71920','#ffffff',.64]]
+};
+for(const k in FOREIGN) for(const [id,name,short,c1,c2,r] of FOREIGN[k]) T[id] = {id,name,short,city:'',stadium:'',c1,c2,r};
+
+/* Real squads for the clubs I could verify (ESPN / Wikipedia, may be out of date) */
+const SQUADS = {
+yanga:`39|Djigui Diarra|GK
+16|Abdutwalib Mshery|GK
+1|Khomeiny Abubakar|GK
+28|Hussein Masaranga|GK
+15|Mohamed Hussein|DF
+5|Dickson Job|DF
+21|Kouassi Attohoula|DF
+3|Bakari Mwamnyeto|DF
+33|Israel Patrick Mwenda|DF
+12|Kibwana Shomari|DF
+4|Ibrahim Hamad|DF
+23|Issaka Boka|DF
+36|Frank Assinki|DF
+27|Mudathiri Yahya|MF
+18|Salum Abubakar|MF
+38|Duke Abuya|MF
+14|Denis Nkane|MF
+2|Aziz Andabwile|MF
+7|Maxi Nzengeli|MF
+8|Lassine Kouma|MF
+22|Shekhani Khamis|MF
+31|Offen Chikola|MF
+25|Mohamed Damaro|MF
+9|Peter Shalulile|FW
+17|Farid Mussa|FW
+13|Buba Jammeh|FW
+29|Prince Dube|FW
+40|Depu|FW
+10|Pacome Zouzoua|FW
+24|Clement Mzize|FW
+30|Emmanuel Mwanengo|FW
+26|Edmund John|FW`,
+simba:`22|Yakoub Suleiman Ali|GK
+28|Hussein Abel|GK
+39|Djibrilla Kassali|GK
+3|Nickson Kibabage|DF
+4|Vedastus Masinde|DF
+5|Antony Mligo|DF
+12|Shomari Kapombe|DF
+14|Abdulrazack Hamza|DF
+15|David Kameta|DF
+23|Rushine De Reuck|DF
+26|Nathaniel Chilambo|DF
+31|Wilson Nangu|DF
+36|Ladaki Chasambi|DF
+18|Morice Abraham|MF
+21|Yusuph Kagoma|MF
+37|Hussein Semfuko|MF
+41|Keletso Makgalwa|MF
+42|Ibraheem Jabaar|MF
+43|Kelvin Nashon|MF
+10|Inno Loemba|FW
+17|Mohammed Bajaber|FW
+24|Clatous Chama|FW
+29|Libasse Gueye|FW
+34|Elie Mpanzu|FW`,
+azam:`28|Zuberi Masudi|GK
+1|Issa Fofana|GK
+32|Aishi Manula|GK
+30|Anthony Mpemba|GK
+16|Edward Manyama|DF
+23|Iddi Selemani|DF
+20|Nathaniel Chilambo|DF
+14|Lameck Lawi|DF
+15|Ashrafu Kibeku|DF
+24|Yeison Fuentes|DF
+25|Nuru Twalib|DF
+5|Lusajo Mwaikenda|DF
+12|Pascal Gaudence Msindo|DF
+4|Henri Stanic|DF
+2|James Akaminko|MF
+8|Sadio Kanoute|MF
+34|Mzee|MF
+35|Himid Mao|MF
+6|Feisal Salum|MF
+31|Sospeter Bajana|MF
+11|Iddy Seleman Nado|FW
+27|Tepsi Evance Theonasy|FW
+29|Nassor Saadun|FW
+7|Zidane Sereri|FW
+21|Yahya Omary|FW
+17|Aimar Hafidh Aboubakar|FW
+9|Abdul Sopu|FW
+13|Pape Diallo|FW
+19|Jean-Jacques Ngita|FW
+33|Muhsini Makame|FW`
+};
+const ROLE = {GK:'GK',DF:'D',MF:'M',FW:'F',D:'D',M:'M',F:'F'};
+const LBL = {GK:'Golikipa',D:'Beki',M:'Kiungo',F:'Mshambuliaji'};
+function mkPlayer(t,num,name,role){ return {num,name,role,o:clamp(t.r+(hash(t.id+name)*2-1)*.07,.4,.97)}; }
+function squadFor(id){
+  const t = T[id];
+  if(SQUADS[id]) return SQUADS[id].trim().split('\n').map((l,i) => { const [n,nm,pos] = l.split('|'); return mkPlayer(t,+n||40+i,nm,ROLE[pos]||'M'); });
+  const spec = [['GK',[1,16]],['D',[2,3,4,5,12,15]],['M',[6,8,10,14,17,20]],['F',[7,9,11,18,19]]], out = [];
+  for(const [r,nums] of spec) nums.forEach(n => out.push(mkPlayer(t,n,`${LBL[r]} ${n}`,r)));
+  return out;
+}
+const G = (...a) => a.map(([x,y,r]) => [x,y,r]);
+const D4 = [[.2,.14,'D'],[.2,.38,'D'],[.2,.62,'D'],[.2,.86,'D']], GKS = [.03,.5,'GK'];
+const FORMS = {
+  '4-4-2':   [GKS,...D4,[.45,.1,'M'],[.45,.37,'M'],[.45,.63,'M'],[.45,.9,'M'],[.7,.36,'F'],[.7,.64,'F']],
+  '4-3-3':   [GKS,...D4,[.45,.25,'M'],[.45,.5,'M'],[.45,.75,'M'],[.7,.2,'F'],[.72,.5,'F'],[.7,.8,'F']],
+  '4-2-3-1': [GKS,...D4,[.38,.36,'M'],[.38,.64,'M'],[.56,.2,'M'],[.56,.5,'M'],[.56,.8,'M'],[.72,.5,'F']],
+  '3-5-2':   [GKS,[.2,.25,'D'],[.2,.5,'D'],[.2,.75,'D'],[.45,.07,'M'],[.45,.3,'M'],[.42,.5,'M'],[.45,.7,'M'],[.45,.93,'M'],[.7,.36,'F'],[.7,.64,'F']],
+  '5-3-2':   [GKS,[.2,.08,'D'],[.2,.28,'D'],[.2,.5,'D'],[.2,.72,'D'],[.2,.92,'D'],[.45,.25,'M'],[.45,.5,'M'],[.45,.75,'M'],[.7,.36,'F'],[.7,.64,'F']]
+};
+const eff = (p,role) => p.o*(p.role===role?1:.88);
+function autoXI(list,f){
+  const slots = FORMS[f], used = new Set(), res = new Array(slots.length), rank = {GK:0,D:1,M:2,F:3};
+  const order = slots.map((x,i) => i).sort((a,b) => rank[slots[a][2]]-rank[slots[b][2]]);
+  for(const i of order){
+    const role = slots[i][2]; let best = -1, bo = -1;
+    list.forEach((p,k) => {
+      if(used.has(k) || (role==='GK') !== (p.role==='GK')) return;
+      const e = eff(p,role); if(e>bo){ bo = e; best = k; }
+    });
+    if(best<0) list.forEach((p,k) => { if(best<0 && !used.has(k) && p.role!=='GK') best = k; });
+    res[i] = best; used.add(best);
+  }
+  return res;
+}
+function userStrength(){
+  const sl = FORMS[season.f]; return season.xi.reduce((s,k,i) => s+eff(season.squad[k],sl[i][2]),0)/sl.length;
+}
+const sr = id => (season && id===season.team && season.xi) ? userStrength() : T[id].r;
+
+/* ---------- Season ---------- */
+let season = null;
+const KEY = 'ligi-kuu-sim-v1';
+function saveSeason(){ try{ localStorage.setItem(KEY, JSON.stringify(season)); }catch(e){} }
+function loadSeason(){
+  try{
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if(s && !s.squad){ s.squad = squadFor(s.team); s.f = '4-4-2'; s.xi = autoXI(s.squad,s.f); s.caf = null; }
+    return s;
+  }catch(e){ return null; }
+}
+
+function makeFixtures(){
+  const n = TEAMS.length; let arr = TEAMS.map(t => t.id); const rounds = [];
+  for(let r=0;r<n-1;r++){
+    const g = [];
+    for(let i=0;i<n/2;i++){
+      let a = arr[i], b = arr[n-1-i];
+      if((r+i)%2===1) [a,b] = [b,a];
+      g.push([a,b]);
+    }
+    rounds.push(g);
+    arr = [arr[0], arr[n-1], ...arr.slice(1,n-1)];
+  }
+  return rounds.concat(rounds.map(g => g.map(([a,b]) => [b,a])));
+}
+function newSeason(teamId, keep){
+  const table = {};
+  TEAMS.forEach(t => table[t.id] = {p:0,w:0,d:0,l:0,gf:0,ga:0,pts:0});
+  const old = keep && season && season.team===teamId ? season : null;
+  season = {team:teamId, round:0, fixtures:makeFixtures(), table, last:[], dur:150, squad:old?old.squad:squadFor(teamId), f:old?old.f:'4-4-2', xi:old?old.xi:null, caf:null, fa:null};
+  if(!season.xi) season.xi = autoXI(season.squad, season.f);
+  saveSeason();
+}
+function poisson(l){ const L = Math.exp(-l); let k=0,p=1; do{ k++; p*=Math.random(); }while(p>L); return k-1; }
+function simScore(h,a){
+  const hr = sr(h), ar = sr(a);
+  const lh = 1.15*Math.exp(2.2*(hr - ar*0.97)*0.8 + 0.05);
+  const la = 0.90*Math.exp(2.2*(ar - hr*0.97)*0.8);
+  return [Math.min(poisson(lh),7), Math.min(poisson(la),7)];
+}
+function applyResult(h,a,hg,ag){
+  const th = season.table[h], ta = season.table[a];
+  th.p++; ta.p++; th.gf+=hg; th.ga+=ag; ta.gf+=ag; ta.ga+=hg;
+  if(hg>ag){ th.w++; th.pts+=3; ta.l++; } else if(hg<ag){ ta.w++; ta.pts+=3; th.l++; } else { th.d++; ta.d++; th.pts++; ta.pts++; }
+}
+function userFixture(){
+  return season.fixtures[season.round].find(([h,a]) => h===season.team || a===season.team);
+}
+/* finish the current round: user's score given, everybody else simulated */
+function completeRound(hg, ag){
+  const out = [];
+  for(const [h,a] of season.fixtures[season.round]){
+    let s;
+    if(h===season.team || a===season.team) s = [hg,ag]; else s = simScore(h,a);
+    applyResult(h,a,s[0],s[1]);
+    out.push({h,a,hg:s[0],ag:s[1]});
+  }
+  season.last = out; season.round++; saveSeason();
+}
+function sortedTable(){
+  return TEAMS.map(t => ({t, ...season.table[t.id]})).sort((x,y) =>
+    y.pts-x.pts || (y.gf-y.ga)-(x.gf-x.ga) || y.gf-x.gf || x.t.name.localeCompare(y.t.name));
+}
+
+/* ---------- UI ---------- */
+function badge(t, el){
+  el.style.background = t.c1; el.style.color = t.c2; el.style.borderColor = t.c2;
+  el.textContent = t.short;
+}
+function badgeHTML(t, extra=''){
+  return `<div class="badge" style="background:${t.c1};color:${t.c2};border-color:${t.c2};${extra}">${t.short}</div>`;
+}
+function show(id){
+  renderWallet();
+  for(const s of ['menu','hub','match','squad','caf']) $('#v-'+s).hidden = (s!==id);
+  $('#v-match').style.display = id==='match' ? 'flex' : 'none';
+  document.body.classList.toggle('fs', id==='match');
+  if(id!=='match' && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  window.scrollTo(0,0);
+}
+function renderMenu(){
+  $('#clubs').innerHTML = TEAMS.map(t => {
+    const st = Math.round((t.r-.5)/.4*5);
+    return `<button class="club" data-id="${t.id}">${badgeHTML(t)}<span><b>${t.name}</b><small>${t.city} &middot; ${t.stadium}</small><br><span class="stars">${'&#9733;'.repeat(clamp(st,1,5))}${'&#9734;'.repeat(5-clamp(st,1,5))}</span></span></button>`;
+  }).join('');
+  document.querySelectorAll('.club').forEach(b => b.onclick = () => { newSeason(b.dataset.id); renderHub(); show('hub'); });
+  const old = loadSeason();
+  $('#continueRow').hidden = !old;
+  if(old){ $('#contInfo').textContent = `${T[old.team].name}, raundi ${Math.min(old.round+1,30)} kati ya 30`; }
+}
+function renderHub(){
+  const me = T[season.team];
+  $('#hubTitle').textContent = me.name;
+  const done = season.round >= 30;
+  $('#hubRound').textContent = done ? 'Msimu umekwisha' : `Raundi ${season.round+1} kati ya 30`;
+  const rows = sortedTable();
+  $('#tbl').innerHTML = `<thead><tr><th>#</th><th>Klabu</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>Pts</th></tr></thead><tbody>` +
+    rows.map((r,i) => `<tr class="${r.t.id===season.team?'me ':''}${i<2?'z-up':''}${i>=14?'z-dn':''}"><td>${i+1}</td><td class="t"><i style="background:${r.t.c1};border-color:${r.t.c2}"></i>${r.t.name}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.gf}</td><td>${r.ga}</td><td>${r.gf-r.ga>0?'+':''}${r.gf-r.ga}</td><td class="pts">${r.pts}</td></tr>`).join('') + '</tbody>';
+  const nc = $('#nextCard');
+  if(done){
+    const pos = rows.findIndex(r => r.t.id===season.team)+1;
+    const champ = rows[0].t;
+    renderDone(nc,pos,me,champ);
+  } else {
+    const [h,a] = userFixture(); const home = T[h], away = T[a];
+    const durLabel = [[90,'Dakika 1.5'],[150,'Dakika 2.5'],[240,'Dakika 4']];
+    nc.innerHTML = `<div class="eyebrow">Mechi yako ijayo</div>
+      <div class="fix"><div class="side">${badgeHTML(home)}${home.name}</div><div class="vs">VS</div><div class="side">${badgeHTML(away)}${away.name}</div></div>
+      <div class="note" style="text-align:center">${h===season.team?'Nyumbani':'Ugenini'} &middot; ${home.stadium}, ${home.city}</div>
+      <div class="row" style="margin-top:14px">
+        <label class="note" for="dur">Urefu wa mechi</label>
+        <select id="dur">${durLabel.map(([v,l]) => `<option value="${v}"${v===season.dur?' selected':''}>${l}</option>`).join('')}</select>
+      </div>
+      <div class="row" style="margin-top:14px"><button class="btn" id="btnPlay">Cheza mechi</button><button class="btn ghost" id="btnSim">Iga matokeo</button></div>`;
+    $('#dur').onchange = e => { season.dur = +e.target.value; saveSeason(); };
+    $('#btnPlay').onclick = () => startMatch(h,a);
+    $('#btnSim').onclick = () => { const s = simScore(h,a); completeRound(s[0],s[1]); renderHub(); };
+  }
+  $('#lastTitle').textContent = season.last.length ? `Matokeo ya raundi ${season.round}` : 'Matokeo ya raundi iliyopita';
+  $('#lastRes').innerHTML = season.last.length ? season.last.map(g =>
+    `<li class="${(g.h===season.team||g.a===season.team)?'me':''}"><span>${T[g.h].name}</span><b>${g.hg} - ${g.ag}</b><span>${T[g.a].name}</span></li>`).join('')
+    : '<li style="display:block;color:var(--mute)">Bado hakuna mechi zilizochezwa.</li>';
+}
+function renderDone(nc,pos,me,champ){
+  const caf = season.caf, fa = season.fa;
+  const spot = pos<=2 ? 'Ligi ya Mabingwa Afrika' : pos<=4 ? 'Kombe la Shirikisho Afrika' : null;
+  let cafBtn = '', faBtn = '', info = '';
+  if(!caf){
+    cafBtn = `<button class="btn" id="btnCaf">${spot ? 'Cheza ' + spot : 'Cheza Kombe la Shirikisho (kirafiki)'}</button>`;
+    info = spot ? ` Mmefuzu ${spot}.` : ' Hawakufuzu mashindano ya Afrika, ila unaweza kucheza kwa kirafiki.';
+  } else if(!caf.done) cafBtn = `<button class="btn" id="btnCaf">Endelea na CAF</button>`;
+  else info = ` ${T[caf.champion].name} ni mabingwa wa ${cafName(caf.comp)}.`;
+  if(!fa) faBtn = `<button class="btn ghost" id="btnFa">Cheza Kombe la FA</button>`;
+  else if(!fa.done) faBtn = `<button class="btn ghost" id="btnFa">Endelea na Kombe la FA</button>`;
+  else info += ` ${T[fa.champion].name} ni mabingwa wa Kombe la FA.`;
+  nc.innerHTML = `<div class="eyebrow">Bingwa wa msimu</div><h2 style="font-size:2.2rem;margin:6px 0">${champ.name}</h2>
+    <p class="lead" style="margin:0 0 14px">${me.name} wamemaliza nafasi ya ${pos}${pos===1?'. Hongera, ni mabingwa!':pos>=15?'. Wameshuka daraja.':'.'}${info}</p>
+    <div class="row">${cafBtn}${faBtn}<button class="btn ghost" id="btnNew">Msimu mpya</button></div>`;
+  $('#btnNew').onclick = () => { newSeason(season.team, true); renderHub(); };
+  const b = $('#btnCaf'); if(b) b.onclick = () => { CUP = 'caf'; if(!season.caf) cafStart(); renderCaf(); show('caf'); };
+  const f = $('#btnFa'); if(f) f.onclick = () => { CUP = 'fa'; if(!season.fa) faStart(); renderCaf(); show('caf'); };
+}
+$('#btnSquad').onclick = () => { selSlot = null; editIdx = null; renderSquad(); show('squad'); };
+$('#btnMenu').onclick = () => { renderMenu(); show('menu'); };
+$('#btnContinue').onclick = () => { season = loadSeason(); if(season){ renderHub(); show('hub'); } };
+
+/* ---------- Match engine ---------- */
+let M = null, raf = 0, lastT = 0, acc = 0;
+const cv = $('#cv'), ctx = cv.getContext('2d');
+const keys = {}, joy = {x:0,y:0};
+
+function hexRGB(h){ const n = parseInt(h.slice(1),16); return [n>>16, (n>>8)&255, n&255]; }
+function colDist(a,b){ const A = hexRGB(a), B = hexRGB(b); return Math.hypot(A[0]-B[0],A[1]-B[1],A[2]-B[2]); }
+
+function startMatch(h,a,ctx){
+  const userHome = (h === season.team);
+  const user = T[season.team], opp = T[userHome ? a : h];
+  const oSq = squadFor(opp.id), fo = ['4-4-2','4-3-3','4-2-3-1','3-5-2'][Math.floor(hash(opp.id+season.round)*4)];
+  const sides = [{sq:season.squad, f:season.f, xi:season.xi}, {sq:oSq, f:fo, xi:autoXI(oSq,fo)}];
+  const kit = [{shirt:user.c1, trim:user.c2}, {shirt:opp.c1, trim:opp.c2}];
+  if(colDist(kit[0].shirt, kit[1].shirt) < 110) kit[1] = {shirt:opp.c2, trim:opp.c1};
+  const gkc = ['#38d27a','#c86bff'];
+  M = {user, opp, userHome, ctx:ctx||{kind:'league'}, R:[], kit, gkc, score:[0,0], events:[], el:0, dur:season.dur, clock:0, half:0, pause:0,
+       banner:'', over:false, act:null, ctrl:null, last:0, players:[], ball:{x:W/2,y:H/2,vx:0,vy:0,owner:null,last:0,kicker:null,z:0,vz:0}, gkHold:0, shooter:null, stam:1, charging:false, charge:0, lockT:0, lockP:null, passT:null, sprint:false, btnSprint:false};
+  camX = W/2;
+  const avg = arr => arr.reduce((s,x) => s+x,0)/(arr.length||1);
+  sides.forEach((sd,t) => {
+    const bonus = ((t===0)===userHome) ? .03 : 0, os = [];
+    FORMS[sd.f].forEach(([fx,fy,role],i) => {
+      const pl = sd.sq[sd.xi[i]], o = clamp(eff(pl,role)+bonus, .35, .99), hx = t===0 ? fx*W : (1-fx)*W;
+      os.push([role,o]);
+      M.players.push({team:t,role,num:pl.num,name:pl.name,o,spd:7.0*(.86+.2*o),hx,hy:fy*H,x:hx,y:fy*H,vx:0,vy:0,fx:t===0?1:-1,fy:0,stun:0,dec:rnd(.1,.4),lunge:0});
+    });
+    M.R[t] = {att:avg(os.filter(x => x[0]==='M'||x[0]==='F').map(x => x[1])), def:avg(os.filter(x => x[0]==='D'||x[0]==='GK').map(x => x[1])), gk:os[0][1]};
+  });
+  kickoff(0);
+  M.pause = 1.6; M.banner = 'Kipenga!';
+  badge(user,$('#hA')); badge(opp,$('#hB')); $('#hAn').textContent = user.name; $('#hBn').textContent = opp.name;
+  $('#over').hidden = true; $('#bPause').textContent = 'Pumzika'; updateHud();
+  show('match'); resize();
+  lastT = performance.now(); acc = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+}
+function kickoff(team){
+  const m = M, b = m.ball;
+  for(const p of m.players){
+    p.x = p.team===0 ? Math.min(p.hx, W/2-1) : Math.max(p.hx, W/2+1); p.y = p.hy; p.vx = p.vy = 0; p.stun = 0; p.lunge = 0;
+    p.fx = p.team===0 ? 1 : -1; p.fy = 0;
+  }
+  const k = m.players.find(p => p.team===team && p.role==='F');
+  k.x = W/2 - (team===0?.8:-.8); k.y = H/2;
+  b.x = W/2; b.y = H/2; b.vx = b.vy = 0; b.z = 0; b.vz = 0; b.owner = k; b.last = team; m.gkHold = 0;
+}
+function teamPoss(){ const b = M.ball; return b.owner ? b.owner.team : b.last; }
+function ownGoalX(t){ return t===0 ? 0 : W; }
+function atkGoalX(t){ return t===0 ? W : 0; }
+
+function pickMate(p, pref, minD){
+  let best = null, bs = -1e9;
+  for(const q of M.players){
+    if(q.team!==p.team || q===p) continue;
+    const dx = q.x-p.x, dy = q.y-p.y, d = Math.hypot(dx,dy);
+    if(d<(minD||6) || d>48) continue;
+    let s;
+    if(pref && pref.l>.25) s = (dx*pref.x+dy*pref.y)/d*2.4;
+    else s = ((p.team===0?dx:-dx)/d)*1.1;
+    let open = 99;
+    for(const o of M.players) if(o.team!==p.team) open = Math.min(open, Math.hypot(o.x-q.x,o.y-q.y));
+    s += Math.min(open,10)/10*1.3 - d/50;
+    if(q.role==='GK') s -= 4;
+    if(s>bs){ bs = s; best = q; }
+  }
+  return best;
+}
+function kick(p, tx, ty, speed, err, vz){
+  const b = M.ball, a = Math.atan2(ty-p.y, tx-p.x) + (Math.random()-.5)*2*err;
+  b.vx = Math.cos(a)*speed; b.vy = Math.sin(a)*speed; b.vz = vz||0; b.z = .15;
+  b.x = p.x + Math.cos(a)*1.2; b.y = p.y + Math.sin(a)*1.2;
+  b.owner = null; b.last = p.team; b.kicker = p; p.stun = .45; p.kick = .28; M.gkHold = 0;
+}
+function doPass(p, pref, long){
+  const q = pickMate(p, pref, long ? 20 : 0);
+  let tx, ty;
+  if(q){ tx = q.x + q.vx*.55; ty = q.y + q.vy*.55; } else { tx = p.x + (p.team===0?18:-18); ty = p.y; }
+  const d = Math.hypot(tx-p.x, ty-p.y), lob = d>26 || long;
+  kick(p, tx, ty, clamp(d*1.05+8, 13, long?27:25), .02+.2*(1-p.o)*(long?1.4:1), lob ? clamp(d*.14,3,6.5) : 0);
+}
+function doThrough(p, pref){
+  const q = pickMate(p, pref), att = p.team===0 ? 1 : -1; let tx, ty;
+  if(q){ tx = q.x + att*10 + q.vx*.4; ty = q.y + q.vy*.4; } else { tx = p.x + att*20; ty = p.y; }
+  tx = clamp(tx,2,W-2); ty = clamp(ty,2,H-2);
+  const d = Math.hypot(tx-p.x, ty-p.y);
+  kick(p, tx, ty, clamp(d*1.2+8,16,28), .03+.2*(1-p.o), 0);
+}
+function doShoot(p, aimY, pw){
+  pw = pw==null ? rnd(.6,.9) : pw;
+  const gx = atkGoalX(p.team), d = Math.hypot(gx-p.x, 34-p.y);
+  const ty = aimY!=null ? aimY : 34 + rnd(-3.2,3.2);
+  kick(p, gx, ty, 17+15*pw, .035 + .22*(1-p.o)*.6 + d*.0035, pw*rnd(0,3.2) + (pw>.88 ? rnd(0,3.5) : 0));
+  M.shooter = p;
+}
+
+function step(dt){
+  const m = M, b = m.ball;
+  if(m.pause>0){ m.pause -= dt; if(m.pause<=0) m.banner = ''; return; }
+  m.el += dt; m.clock = Math.min(90, m.el/m.dur*90);
+  if(m.half===0 && m.clock>=45){
+    m.half = 1; m.banner = 'Mapumziko'; m.pause = 2.4; kickoff(1); return;
+  }
+  if(m.clock>=90){ finishMatch(); return; }
+
+  // input
+  let ix = (keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0)+joy.x;
+  let iy = (keys.ArrowDown||keys.KeyS?1:0)-(keys.ArrowUp||keys.KeyW?1:0)+joy.y;
+  let il = Math.hypot(ix,iy); if(il>1){ ix/=il; iy/=il; il = 1; }
+  const inp = {x:ix,y:iy,l:il};
+
+  // controlled player
+  let ctrl = null;
+  if(b.owner && b.owner.team===0 && b.owner.role!=='GK') ctrl = b.owner;
+  else {
+    let best = null, bd = 1e9;
+    for(const p of m.players) if(p.team===0 && p.role!=='GK'){ const d = Math.hypot(p.x-b.x,p.y-b.y); if(d<bd){ bd = d; best = p; } }
+    ctrl = (m.ctrl && m.ctrl.role!=='GK' && Math.hypot(m.ctrl.x-b.x,m.ctrl.y-b.y) < bd+2.5) ? m.ctrl : best;
+    if(m.lockT>0 && m.lockP) ctrl = m.lockP;
+  }
+  m.lockT = Math.max(0, m.lockT-dt);
+  m.ctrl = ctrl;
+  m.sprint = !!(keys.ShiftLeft || keys.ShiftRight || m.btnSprint);
+  const sprinting = m.sprint && inp.l>.2 && m.stam>.04;
+  m.stam = clamp(m.stam + (sprinting ? -.22 : .1)*dt, 0, 1);
+  if(m.charging) m.charge = Math.min(1, m.charge + dt/.9);
+
+  // user actions
+  if(m.act && ctrl){
+    const a = m.act;
+    if(b.owner===ctrl){
+      if(a.t==='pass') doPass(ctrl, inp);
+      else if(a.t==='through') doThrough(ctrl, inp);
+      else if(a.t==='long') doPass(ctrl, inp, true);
+      else if(a.t==='shoot') doShoot(ctrl, iy!==0 ? 34 + iy*3.1 : null, a.pw);
+    } else if(a.t==='shoot' || a.t==='tackle'){ if(ctrl.lunge<=0 && !(ctrl.lcd>0)){ ctrl.lunge = .35; ctrl.lcd = 1.0; } }
+    else {
+      let best = null, bd = 1e9;
+      for(const q of m.players) if(q.team===0 && q.role!=='GK' && q!==ctrl){ const d = Math.hypot(q.x-b.x,q.y-b.y); if(d<bd){ bd = d; best = q; } }
+      if(best){ m.lockP = best; m.lockT = 1.4; m.ctrl = ctrl = best; }
+    }
+  }
+  m.act = null;
+
+  // chasers per team
+  const chasers = [new Set(), new Set()];
+  const poss = teamPoss();
+  for(let t=0;t<2;t++){
+    if(b.owner && b.owner.team===t) continue;
+    const list = m.players.filter(p => p.team===t && p.role!=='GK' && p!==ctrl && p.stun<=.2)
+      .sort((x,y) => Math.hypot(x.x-b.x,x.y-b.y)-Math.hypot(y.x-b.x,y.y-b.y));
+    const n = (b.owner ? 2 : 2) + (t===1 && b.owner && b.owner.team===0 ? 0 : 0);
+    list.slice(0,n).forEach(p => chasers[t].add(p));
+  }
+
+  for(const p of m.players){
+    const R = m.R[p.team]; let sp = p.spd, tx = p.x, ty = p.y, tgtVx = 0, tgtVy = 0, auto = true;
+    p.stun = Math.max(0, p.stun-dt); p.lunge = Math.max(0, p.lunge-dt); p.kick = Math.max(0,(p.kick||0)-dt); p.lcd = Math.max(0,(p.lcd||0)-dt); p.ph = (p.ph||0) + Math.hypot(p.vx,p.vy)*dt*1.1;
+    if(p===ctrl){
+      auto = false; sp = (b.owner===p ? sp*.93 : sp) * (p.lunge>0 ? 1.55 : 1) * (sprinting ? 1.28 : 1);
+      tgtVx = inp.x*sp; tgtVy = inp.y*sp;
+      if(p.lunge>0 && b.owner && b.owner.team!==0){
+        const ox = b.owner.x-p.x, oy = b.owner.y-p.y, od = Math.hypot(ox,oy)||1;
+        if(od<10){ tgtVx = ox/od*sp; tgtVy = oy/od*sp; }
+      }
+    } else if(p.role==='GK'){
+      const gx = ownGoalX(p.team), inward = p.team===0 ? 1 : -1;
+      if(b.owner===p){
+        auto = false; m.gkHold += dt;
+        if(m.gkHold>1.1){ doPass(p, null, true); }
+      } else {
+        tx = gx + inward*2.2; let yy = b.y;
+        const toward = (p.team===0 ? b.vx<-3 : b.vx>3);
+        if(!b.owner && toward){ const t = Math.abs((gx-b.x)/b.vx); yy = b.y + b.vy*t; }
+        ty = 34 + clamp((yy-34)*.55, -6.2, 6.2);
+        if(!b.owner && Math.hypot(b.x-gx,b.y-34)<13 && Math.hypot(b.x-p.x,b.y-p.y)<8){ tx = b.x; ty = b.y; }
+        sp = 6.8*(.85+.25*R.gk);
+      }
+    } else if(b.owner===p){
+      // AI ball carrier
+      p.dec -= dt;
+      const gx = atkGoalX(p.team), dG = Math.hypot(gx-p.x, 34-p.y);
+      let near = 99, nx = 0, ny = 0;
+      for(const o of m.players) if(o.team!==p.team){ const d = Math.hypot(o.x-p.x,o.y-p.y); if(d<near){ near = d; nx = o.x; ny = o.y; } }
+      if(p.dec<=0){
+        p.dec = rnd(.3,.6);
+        if(dG<20 && Math.random()<.38){ doShoot(p,null); continue; }
+        if(near<3.2 && Math.random()<.7){ doPass(p,null); continue; }
+        if(Math.random()<.07){ doPass(p,null); continue; }
+      }
+      let dx = gx-p.x, dy = 34-p.y; const l = Math.hypot(dx,dy)||1; dx/=l; dy/=l;
+      if(near<6){ const ax = p.x-nx, ay = p.y-ny, al = Math.hypot(ax,ay)||1; dx += ax/al*1.1; dy += ay/al*1.1; const ll = Math.hypot(dx,dy)||1; dx/=ll; dy/=ll; }
+      sp *= (p.team===1 ? .82 : .9); auto = false; tgtVx = dx*sp; tgtVy = dy*sp;
+    } else if(chasers[p.team].has(p)){
+      if(b.owner){ tx = b.owner.x + b.owner.vx*.3; ty = b.owner.y + b.owner.vy*.3; }
+      else { tx = b.x + b.vx*.35; ty = b.y + b.vy*.35; }
+      sp *= .97;
+    } else {
+      const att = p.team===0 ? 1 : -1, inP = (poss===p.team);
+      let sx = (b.x-W/2)*.45;
+      if(inP && (p.role==='F'||p.role==='M')) sx += att*(p.role==='F'?9:5);
+      if(!inP && p.role==='D') sx -= att*4;
+      tx = clamp(p.hx+sx, 4, W-4); ty = clamp(p.hy+(b.y-34)*.25, 3, H-3);
+      sp *= .78;
+    }
+    if(auto){
+      const dx = tx-p.x, dy = ty-p.y, d = Math.hypot(dx,dy);
+      if(d>.6){ tgtVx = dx/d*sp*Math.min(1,d/2.5+.25); tgtVy = dy/d*sp*Math.min(1,d/2.5+.25); }
+    }
+    p.vx += (tgtVx-p.vx)*Math.min(1,dt*7); p.vy += (tgtVy-p.vy)*Math.min(1,dt*7);
+    p.x = clamp(p.x+p.vx*dt, .5, W-.5); p.y = clamp(p.y+p.vy*dt, .5, H-.5);
+    const v = Math.hypot(p.vx,p.vy); if(v>1){ p.fx += (p.vx/v-p.fx)*Math.min(1,dt*10); p.fy += (p.vy/v-p.fy)*Math.min(1,dt*10); }
+  }
+
+  // ball
+  if(b.owner){
+    const o = b.owner, fl = Math.hypot(o.fx,o.fy)||1;
+    b.x = o.x + o.fx/fl*.95; b.y = o.y + o.fy/fl*.95; b.vx = o.vx; b.vy = o.vy; b.last = o.team; b.z = .12; b.vz = 0;
+    for(const q of m.players){
+      if(q.team===o.team || q.role==='GK') continue;
+      if(Math.hypot(q.x-o.x,q.y-o.y)<1.5){
+        const pr = 2.1*(.6+m.R[q.team].def*.6)/(.6+m.R[o.team].att*.6)*(q.lunge>0?4.5:1);
+        if(Math.random()<pr*dt){ b.owner = q; o.stun = .8; b.last = q.team; m.gkHold = 0; break; }
+      }
+    }
+  } else {
+    b.x += b.vx*dt; b.y += b.vy*dt; b.z += b.vz*dt; b.vz -= 9.8*dt;
+    if(b.z<=0){ b.z = 0; if(b.vz<-1.5) b.vz = -b.vz*.5; else b.vz = 0; }
+    const f = Math.exp(-(b.z<.05 ? .75 : .12)*dt); b.vx *= f; b.vy *= f;
+    const bs = Math.hypot(b.vx,b.vy);
+    for(const p of m.players){
+      if(p.stun>0) continue;
+      const d = Math.hypot(p.x-b.x,p.y-b.y);
+      if(p.role==='GK'){
+        if(d<1.9 && b.z<2.6){
+          if(bs>8){
+            const pr = clamp(.36+.6*m.R[p.team].gk-(bs-20)*.012, .2, .93);
+            if(Math.random()<pr){ b.owner = p; b.vx = b.vy = 0; m.gkHold = 0; }
+            else { const a = (p.team===0?0:Math.PI)+rnd(-1.1,1.1); b.vx = Math.cos(a)*bs*.5; b.vy = Math.sin(a)*bs*.5; p.stun = .5; b.last = p.team; }
+          } else { b.owner = p; b.vx = b.vy = 0; m.gkHold = 0; }
+          break;
+        }
+      } else if(d<1.15 && bs<24 && b.z<1.7){ b.owner = p; b.last = p.team; m.gkHold = 0; break; }
+    }
+    // boundaries
+    if(b.x<0 || b.x>W){
+      if(Math.abs(b.y-34)<GOAL_HALF && b.z<2.44){ goal(b.x>W ? 0 : 1); return; }
+      const defTeam = b.x<0 ? 0 : 1;
+      if(b.last===defTeam){ // corner to attackers
+        const at = 1-defTeam; placeRestart(at, b.x<0?1:W-1, b.y<34?1:H-1);
+        m.banner = 'Kona';
+      } else { placeRestart(defTeam, defTeam===0?5.5:W-5.5, 34, 'GK'); m.banner = 'Goli kiki'; }
+      m.pause = .9; return;
+    }
+    if(b.y<0 || b.y>H){ placeRestart(1-b.last, clamp(b.x,1,W-1), b.y<0?.8:H-.8); m.banner = 'Rusha'; m.pause = .7; return; }
+  }
+}
+function placeRestart(team, x, y, role){
+  const m = M, b = m.ball;
+  let best = null, bd = 1e9;
+  for(const p of m.players){
+    if(p.team!==team) continue;
+    if(role==='GK' ? p.role!=='GK' : p.role==='GK') continue;
+    const d = Math.hypot(p.x-x,p.y-y); if(d<bd){ bd = d; best = p; }
+  }
+  best.x = x; best.y = y; best.vx = best.vy = 0; best.fx = team===0?1:-1; best.fy = 0;
+  b.owner = best; b.last = team; b.x = x; b.y = y; b.vx = b.vy = 0; b.z = 0; b.vz = 0; m.gkHold = 0;
+  for(const p of m.players) if(p.team!==team && Math.hypot(p.x-x,p.y-y)<4){ const a = Math.atan2(p.y-y,p.x-x); p.x = clamp(x+Math.cos(a)*4.5,.5,W-.5); p.y = clamp(y+Math.sin(a)*4.5,.5,H-.5); }
+}
+function goal(team){
+  const m = M;
+  m.score[team]++;
+  const sh = (m.ball.kicker && m.ball.kicker.team===team) ? m.ball.kicker : m.players.find(q => q.team===team && q.role==='F');
+  m.events.push({team, min:Math.max(1,Math.round(m.clock)), num:sh.num, name:sh.name});
+  m.banner = 'GOOOL! ' + (team===0 ? m.user.short : m.opp.short);
+  m.pause = 2.6; updateHud();
+  kickoff(1-team);
+}
+function updateHud(){
+  $('#hScore').textContent = `${M.score[0]} - ${M.score[1]}`;
+  $('#hClock').textContent = `${Math.floor(M.clock)}'`;
+}
+function finishMatch(){
+  const m = M; if(m.over) return; m.over = true; m.clock = 90; updateHud();
+  const [u,o] = m.score;
+  badge(m.user,$('#oBA')); badge(m.opp,$('#oBB'));
+  $('#oNA').textContent = m.user.name; $('#oNB').textContent = m.opp.name;
+  $('#oScore').textContent = `${u} - ${o}`;
+  $('#oTeams').textContent = m.userHome ? 'Ulicheza nyumbani' : 'Ulicheza ugenini';
+  const rows = [u>o ? ['Ushindi',40,30] : u===o ? ['Sare',15,12] : ['Umeshiriki',5,4]];
+  if(u>0) rows.push([`Magoli uliyofunga (${u})`, 4*u, 3*u]);
+  if(o===0) rows.push(['Hukufungwa goli',10,8]);
+  if(m.userHome) rows.push(['Bonasi ya uwanja wa nyumbani',5,0]);
+  if(m.ctx.kind==='caf'){
+    const c = rows.reduce((a,r) => a+r[1],0), x = rows.reduce((a,r) => a+r[2],0);
+    rows.push(['Mashindano ya Afrika (+50%)', Math.round(c*.5), Math.round(x*.5)]);
+  }
+  const tc = rows.reduce((a,r) => a+r[1],0), tx = rows.reduce((a,r) => a+r[2],0);
+  wallet.coins += tc; wallet.xp += tx; saveWallet();
+  const cell = (v,ic) => `<em>${v>0 ? `${ic}${v}` : ''}</em>`;
+  $('#oRewards').innerHTML = rows.map(r => `<div class="rw"><span>${r[0]}</span>${cell(r[1],'<i class="coin sm"></i>')}${cell(r[2],'<i class="xpi sm">XP</i>')}</div>`).join('')
+    + `<div class="rw tot"><span>Jumla</span>${cell(tc,'<i class="coin sm"></i>')}${cell(tx,'<i class="xpi sm">XP</i>')}</div>`;
+  $('#oGoals').innerHTML = m.events.length ? m.events.map(e => `<li>${e.min}' &nbsp;${e.name} (${e.team===0?m.user.short:m.opp.short})</li>`).join('') : '<li>Hakuna magoli</li>';
+  $('#over').hidden = false; $('#banner').hidden = true;
+}
+$('#btnDone').onclick = () => {
+  const m = M; cancelAnimationFrame(raf);
+  const hg = m.userHome ? m.score[0] : m.score[1], ag = m.userHome ? m.score[1] : m.score[0];
+  M = null;
+  if(m.ctx.kind==='caf') cafPlayed(hg, ag);
+  else { completeRound(hg, ag); renderHub(); show('hub'); }
+};
+
+/* ---------- Rendering: broadcast camera in pseudo-3D ---------- */
+const VW = 1000, VH = 562.5, CAM = {Y0:100, Hc:16, F:1150};
+let camX = W/2;
+function resize(){
+  const w = $('#stage').clientWidth || 800, dpr = Math.min(window.devicePixelRatio||1, 3);
+  cv.width = Math.round(w*dpr); cv.height = Math.round(w*9/16*dpr); cv.style.aspectRatio = '16/9';
+  if(M) draw();
+}
+addEventListener('resize', resize);
+const CF = (() => { const vy = 34-CAM.Y0, vz = -CAM.Hc, L = Math.hypot(vy,vz); return {fy:vy/L, fz:vz/L}; })();
+function proj(x,y,z){
+  const ry = y-CAM.Y0, rz = z-CAM.Hc, d = ry*CF.fy + rz*CF.fz; if(d<3) return null;
+  const up = ry*CF.fz - rz*CF.fy;
+  return {x:VW/2 + CAM.F*(x-camX)/d, y:VH*.46 - CAM.F*up/d, s:CAM.F/d};
+}
+function polyFill(pts, fill){
+  const g = ctx; g.beginPath();
+  for(let i=0;i<pts.length;i++){ const q = proj(pts[i][0],pts[i][1],pts[i][2]||0); if(!q) return; i ? g.lineTo(q.x,q.y) : g.moveTo(q.x,q.y); }
+  g.closePath(); g.fillStyle = fill; g.fill();
+}
+function polyLine(pts, w, col){
+  const g = ctx; g.beginPath(); let st = false;
+  for(const q of pts){ const p = proj(q[0],q[1],q[2]||0); if(!p) continue; st ? g.lineTo(p.x,p.y) : g.moveTo(p.x,p.y); st = true; }
+  g.lineWidth = w; g.strokeStyle = col; g.stroke();
+}
+function arcPts(cx,cy,r,a0,a1,n){ const o = []; for(let i=0;i<=n;i++){ const a = a0+(a1-a0)*i/n; o.push([cx+Math.cos(a)*r, cy+Math.sin(a)*r]); } return o; }
+function rr(g,x,y,w,h,r){ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); }
+const SKIN = ['#f0c8a0','#c68642','#8d5524','#5b3a29','#3e281c'];
+const BOARDS = ['#0d3b66','#fcd116','#1eb53a','#d71920','#00a3dd'];
+
+function drawStadium(){
+  const g = ctx, m = M;
+  let gr = g.createLinearGradient(0,0,0,VH*.5); gr.addColorStop(0,'#04090f'); gr.addColorStop(1,'#122338');
+  g.fillStyle = gr; g.fillRect(0,0,VW,VH);
+  for(const lx of [110,370,630,890]){ const rg = g.createRadialGradient(lx,30,0,lx,30,170); rg.addColorStop(0,'rgba(255,255,235,.38)'); rg.addColorStop(1,'rgba(255,255,235,0)'); g.fillStyle = rg; g.fillRect(lx-170,0,340,220); }
+  polyFill([[camX-110,-3.5,0],[camX+110,-3.5,0],[camX+110,-30,15],[camX-110,-30,15]], '#0f1b29');
+  const pal = [m.kit[0].shirt, m.kit[0].trim, '#f2f2f2', '#22384d', '#c7d3dc', m.kit[0].shirt, '#33516b'];
+  const tt = performance.now()/1000;
+  for(let r=0;r<16;r++){
+    const y = -4-r*1.65, z = .9+r*.88, q = proj(camX,y,z); if(!q) continue;
+    const sz = Math.max(1.6, .85*q.s);
+    for(let x = Math.floor((camX-80)/1.15)*1.15; x < camX+80; x += 1.15){
+      const sx = VW/2 + q.s*(x-camX); if(sx<-4 || sx>VW+4) continue;
+      const k = ((Math.floor(x/1.15)*73856093) ^ (r*19349663))>>>0;
+      g.fillStyle = pal[k%pal.length];
+      const bob = (k%7===0) ? Math.sin(tt*4+k)*sz*.5 : 0;
+      g.fillRect(sx, q.y+bob-sz, sz, sz);
+    }
+  }
+  const a = proj(camX,-2.4,0), b = proj(camX,-2.4,1.1);
+  if(a && b){
+    const seg = 7;
+    for(let x = Math.floor((camX-75)/seg)*seg; x < camX+75; x += seg){
+      const sx = VW/2 + a.s*(x-camX), w = a.s*seg, id = Math.floor(x/seg);
+      g.fillStyle = BOARDS[((id%5)+5)%5]; g.fillRect(sx, b.y, w-1, a.y-b.y);
+      if(a.s>6){ g.fillStyle = '#fff'; g.font = `700 ${Math.max(7,.5*a.s)}px 'Barlow Condensed',Impact,sans-serif`; g.textAlign = 'center'; g.fillText(['LIGI KUU','NBC','TANZANIA','SOKA','LIGI KUU'][((id%5)+5)%5], sx+w/2, a.y-(a.y-b.y)*.3); }
+    }
+  }
+}
+function drawPitch3(){
+  polyFill([[camX-130,-3,0],[camX+130,-3,0],[camX+130,78,0],[camX-130,78,0]], '#14502c');
+  const n = 15, bw = W/n;
+  for(let i=0;i<n;i++) polyFill([[i*bw,0],[(i+1)*bw,0],[(i+1)*bw,H],[i*bw,H]], i%2 ? '#2f9448' : '#3fb35b');
+  const lw = Math.max(1.6, .2*(proj(camX,34,0).s)), col = 'rgba(255,255,255,.9)';
+  polyLine([[0,0],[W,0],[W,H],[0,H],[0,0]], lw, col);
+  polyLine([[W/2,0],[W/2,H]], lw, col);
+  polyLine(arcPts(W/2,34,9.15,0,Math.PI*2,64), lw, col);
+  polyLine(arcPts(W/2,34,.35,0,Math.PI*2,10), lw*1.4, col);
+  const a = Math.acos(5.5/9.15);
+  for(const sd of [0,1]){
+    const x0 = sd ? W : 0, d = sd ? -1 : 1;
+    polyLine([[x0,34-20.16],[x0+d*16.5,34-20.16],[x0+d*16.5,34+20.16],[x0,34+20.16]], lw, col);
+    polyLine([[x0,34-9.16],[x0+d*5.5,34-9.16],[x0+d*5.5,34+9.16],[x0,34+9.16]], lw, col);
+    polyLine(arcPts(x0+d*11,34,.3,0,Math.PI*2,8), lw*1.4, col);
+    polyLine(arcPts(x0+d*11,34,9.15, sd ? Math.PI-a : -a, sd ? Math.PI+a : a, 24), lw, col);
+  }
+}
+function drawGoal(sd){
+  const x0 = sd ? W : 0, d = sd ? 1 : -1, y1 = 34-GOAL_HALF, y2 = 34+GOAL_HALF, bx = x0+d*2.2;
+  const net = 'rgba(255,255,255,.28)';
+  for(let k=0;k<=6;k++){ const y = y1+(y2-y1)*k/6; polyLine([[x0,y,2.44],[bx,y,2.0],[bx,y,0]], 1, net); }
+  for(let k=0;k<=4;k++){ const z = 2.0*k/4; polyLine([[bx,y1,z],[bx,y2,z]], 1, net); }
+  polyLine([[x0,y1,2.44],[bx,y1,2.0],[bx,y1,0]], 1.4, net); polyLine([[x0,y2,2.44],[bx,y2,2.0],[bx,y2,0]], 1.4, net);
+  polyLine([[x0,y1,0],[x0,y1,2.44],[x0,y2,2.44],[x0,y2,0]], 3.2, '#fff');
+}
+function drawFigure(p, isCtrl){
+  const g = ctx, m = M, base = proj(p.x,p.y,0); if(!base) return;
+  const s = base.s, bx = base.x, by = base.y, gk = p.role==='GK', kit = m.kit[p.team];
+  const shirt = gk ? m.gkc[p.team] : kit.shirt, shorts = gk ? '#14202a' : kit.trim, skin = SKIN[Math.floor(hash(p.name)*5)];
+  const v = Math.hypot(p.vx,p.vy), amp = Math.min(1, v/5), dx = v>.4 ? p.vx/v : 0, dy = v>.4 ? p.vy/v : 0, ph = p.ph||0;
+  g.fillStyle = 'rgba(0,0,0,.32)'; g.beginPath(); g.ellipse(bx,by,.6*s,.2*s,0,0,7); g.fill();
+  if(isCtrl){ g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = Math.max(1.5,.06*s); g.beginPath(); g.ellipse(bx,by,.95*s,.32*s,0,0,7); g.stroke(); }
+  const hipY = by-.9*s, shY = hipY-.62*s, face = dx || (p.fx>=0 ? 1 : -1);
+  g.lineCap = 'round';
+  for(let i=0;i<2;i++){
+    const sw = Math.sin(ph+i*Math.PI), lift = Math.max(0, Math.cos(ph+i*Math.PI));
+    let fx = bx+(i?.11:-.11)*s + sw*.42*s*dx*amp, fy = by - lift*.16*s*amp;
+    if(p.kick>0 && i===0){ fx = bx+face*.8*s; fy = by-.3*s; }
+    g.strokeStyle = shirt; g.lineWidth = .16*s; g.beginPath(); g.moveTo(bx+(i?.1:-.1)*s, hipY+.1*s); g.lineTo(fx, fy-.06*s); g.stroke();
+    g.fillStyle = '#0e0e10'; g.beginPath(); g.ellipse(fx+face*.07*s, fy-.02*s, .15*s, .07*s, 0, 0, 7); g.fill();
+  }
+  g.fillStyle = shorts; g.fillRect(bx-.23*s, hipY-.08*s, .46*s, .34*s);
+  g.fillStyle = shirt; rr(g, bx-.26*s, shY, .52*s, .68*s, .1*s); g.fill();
+  if(!gk){ g.fillStyle = kit.trim; g.fillRect(bx-.26*s, shY+.02*s, .52*s, .06*s); }
+  for(let i=0;i<2;i++){
+    const sx = bx+(i?.29:-.29)*s, hx = sx + Math.sin(ph+(1-i)*Math.PI)*.3*s*dx*amp + (i?.05:-.05)*s, hy = shY+.55*s;
+    g.strokeStyle = shirt; g.lineWidth = .15*s; g.beginPath(); g.moveTo(sx, shY+.1*s); g.lineTo(sx+(hx-sx)*.4, shY+.1*s+(hy-shY-.1*s)*.4); g.stroke();
+    g.strokeStyle = skin; g.lineWidth = .11*s; g.beginPath(); g.moveTo(sx+(hx-sx)*.4, shY+.1*s+(hy-shY-.1*s)*.4); g.lineTo(hx, hy); g.stroke();
+  }
+  g.fillStyle = skin; g.beginPath(); g.arc(bx, shY-.19*s, .15*s, 0, 7); g.fill();
+  g.fillStyle = '#17110d'; g.beginPath(); g.arc(bx, shY-.21*s, .16*s, Math.PI, 2*Math.PI); g.fill();
+  if(s>13 && dy<=.2){ g.fillStyle = shorts; g.font = `700 ${.3*s}px 'Barlow Condensed',Impact,sans-serif`; g.textAlign = 'center'; g.fillText(p.num, bx, shY+.42*s); }
+  if(isCtrl){
+    g.fillStyle = '#2bd45f'; g.beginPath(); g.moveTo(bx, shY-.52*s); g.lineTo(bx-.2*s, shY-.78*s); g.lineTo(bx+.2*s, shY-.78*s); g.closePath(); g.fill();
+    if(s>9){ const nm = shortName(p.name); g.font = `700 ${Math.max(10,.34*s)}px 'Barlow',sans-serif`; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.65)'; g.strokeText(nm, bx, shY-.9*s); g.fillStyle = '#fff'; g.fillText(nm, bx, shY-.9*s); }
+    if(m.charging && m.ball.owner===p){
+      const w = .9*s; g.fillStyle = '#0a1620cc'; g.fillRect(bx-w/2, shY-1.3*s, w, .14*s);
+      g.fillStyle = m.charge>.88 ? '#e5484d' : '#1eb53a'; g.fillRect(bx-w/2, shY-1.3*s, w*m.charge, .14*s);
+    }
+  }
+}
+function drawBall(){
+  const g = ctx, b = M.ball, q = proj(b.x,b.y,b.z+.2), sh = proj(b.x,b.y,0); if(!q || !sh) return;
+  const r = Math.max(3, .22*q.s);
+  g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.ellipse(sh.x, sh.y, r*1.1, r*.45, 0, 0, 7); g.fill();
+  g.fillStyle = '#fff'; g.strokeStyle = '#222'; g.lineWidth = Math.max(1,r*.15); g.beginPath(); g.arc(q.x, q.y, r, 0, 7); g.fill(); g.stroke();
+  g.fillStyle = '#222'; g.beginPath(); g.arc(q.x+Math.cos(b.x*2)*r*.3, q.y+Math.sin(b.y*2)*r*.3, r*.35, 0, 7); g.fill();
+}
+function drawHUD(){
+  const g = ctx, m = M, f = "'Barlow Condensed',Impact,sans-serif";
+  // scoreboard, top left: pause | badge | score | badge | clock
+  const x = 14, y = 12, h = 38, cy = y+h/2;
+  g.save(); rr(g,x,y,300,h,7); g.clip();
+  g.fillStyle = 'rgba(7,22,60,.94)'; g.fillRect(x,y,300,h);
+  g.fillStyle = '#1b52b8'; g.fillRect(x+78,y,88,h);
+  g.fillStyle = '#0d3b8c'; g.fillRect(x+206,y,94,h);
+  g.restore();
+  const bdg = (cx,t) => { g.fillStyle = t.c1; g.beginPath(); g.arc(cx,cy,14,0,7); g.fill(); g.lineWidth = 2.5; g.strokeStyle = t.c2; g.stroke(); g.fillStyle = t.c2; g.font = `800 9px ${f}`; g.textAlign = 'center'; g.fillText(t.short, cx, cy+3.3); };
+  bdg(x+56,m.user); bdg(x+188,m.opp);
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `800 27px ${f}`; g.fillText(`${m.score[0]} - ${m.score[1]}`, x+122, y+29);
+  const mm = Math.floor(m.clock), ss = Math.floor((m.clock-mm)*60);
+  g.font = `700 23px ${f}`; g.fillText(`${String(mm).padStart(2,'0')}:${String(ss).padStart(2,'0')}`, x+253, y+27);
+  // radar, bottom centre
+  const rw = 168, rh = 80, rx = (VW-rw)/2, ry = VH-rh-8;
+  g.fillStyle = 'rgba(7,22,60,.55)'; rr(g,rx,ry,rw,rh,6); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 1; g.strokeRect(rx+6,ry+6,rw-12,rh-12);
+  g.beginPath(); g.moveTo(rx+rw/2,ry+6); g.lineTo(rx+rw/2,ry+rh-6); g.stroke();
+  const mx = x => rx+6+(rw-12)*x/W, my = y => ry+6+(rh-12)*y/H;
+  for(const p of m.players){ g.fillStyle = p.team===0 ? m.kit[0].shirt : m.kit[1].shirt; g.strokeStyle = p===m.ctrl ? '#2bd45f' : '#0a1620'; g.lineWidth = p===m.ctrl?2:1; g.beginPath(); g.arc(mx(p.x),my(p.y),3,0,7); g.fill(); g.stroke(); }
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(mx(m.ball.x),my(m.ball.y),2.2,0,7); g.fill();
+  // controlled player + stamina
+  if(m.ctrl){
+    g.fillStyle = 'rgba(7,22,60,.8)'; rr(g,14,56,262,40,7); g.fill();
+    g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = `800 17px ${f}`; g.fillText(`#${m.ctrl.num} ${m.ctrl.name}`.slice(0,26).toUpperCase(), 24, 75);
+    g.fillStyle = '#22447f'; g.fillRect(24,82,170,6); g.fillStyle = m.stam<.25 ? '#e5484d' : '#2bd45f'; g.fillRect(24,82,170*m.stam,6);
+    g.fillStyle = '#9db7de'; g.font = `600 11px ${f}`; g.fillText('KASI', 202, 89);
+  }
+}
+function draw(){
+  const g = ctx, m = M; if(!m) return;
+  const b = m.ball, tgt = clamp(b.x + (b.owner?b.owner.vx:b.vx)*.35, 34, 71);
+  camX += (tgt-camX)*.09;
+  g.setTransform(cv.width/VW,0,0,cv.width/VW,0,0); g.lineJoin = 'round';
+  drawStadium(); drawPitch3(); drawGoal(0); drawGoal(1);
+  const ents = m.players.map(p => ({y:p.y, p})); ents.push({y:b.y+.3, ball:true});
+  ents.sort((a,c) => a.y-c.y);
+  for(const e of ents){ if(e.ball) drawBall(); else drawFigure(e.p, e.p===m.ctrl); }
+  drawHUD();
+  const bn = $('#banner');
+  const bt = m.paused ? 'Imesimamishwa' : m.banner;
+  if(bt){ bn.textContent = bt; bn.hidden = false; } else bn.hidden = true;
+}
+function loop(t){
+  raf = requestAnimationFrame(loop);
+  if(!M) return;
+  acc += Math.min(.1,(t-lastT)/1000); lastT = t;
+  while(acc>=1/60){ if(!M.over && !M.paused) step(1/60); acc -= 1/60; }
+  updateHud(); draw();
+  if(M && M.ctrl) $('#who').textContent = `Unacheza kama: #${M.ctrl.num} ${M.ctrl.name}`;
+  if(M){ const own = !!(M.ball.owner && M.ball.owner===M.ctrl); if(own!==M.lblOwn){ M.lblOwn = own; $('#lA').textContent = own?'Shuti':'Kukaba'; $('#lB').textContent = own?'Pasi':'Bana'; $('#lC').textContent = own?'Mrefu':'Badili'; } }
+}
+
+/* ---------- Squad screen ---------- */
+let selSlot = null, editIdx = null;
+const shortName = n => { const w = n.split(' '); const x = w.length>1 ? w[w.length-1] : n; return x.length>10 ? x.slice(0,9)+'.' : x; };
+const ovrOf = (p,role) => Math.round(35+eff(p,role)*60);
+function sqMsg(t){ $('#sqMsg').textContent = t||''; }
+function legalSwap(i,k){ const role = FORMS[season.f][i][2]; return (role==='GK') === (season.squad[k].role==='GK'); }
+const tierOf = v => v>=88 ? 'g' : v>=78 ? 's' : 'b';
+const PS = {GK:'GK', D:'DF', M:'MF', F:'FW'};
+let coach = false;
+function renderSquad(){
+  const s = season, slots = FORMS[s.f], kit = T[s.team].c1;
+  $('#sqTitle').textContent = T[s.team].name;
+  $('#fSel').innerHTML = Object.keys(FORMS).map(k => `<option${k===s.f?' selected':''}>${k}</option>`).join('');
+  $('#lp').innerHTML = slots.map(([fx,fy,role],i) => {
+    const p = s.squad[s.xi[i]], ov = ovrOf(p,role), sk = SKIN[Math.floor(hash(p.name)*5)];
+    return `<button class="slot tier-${tierOf(ov)}${selSlot===i?' sel':''}${p.role!==role?' off':''}" data-i="${i}" style="left:${fy*100}%;top:${8+(1-fx)*84}%"><i class="ov">${ov}</i><i class="ps">${PS[role]}</i><u class="av" style="--sk:${sk};--kt:${kit}"></u><span>${shortName(p.name)}</span></button>`;
+  }).join('');
+  const inXI = new Set(s.xi);
+  $('#plist').innerHTML = `<div class="subhd">Wachezaji ${s.squad.length} &middot; Akiba ${s.squad.length-11}</div>` + s.squad.map((p,k) => {
+    const nm = editIdx===k ? `<input id="edIn" value="${p.name.replace(/"/g,'&quot;')}" maxlength="28">` : p.name;
+    const ov = ovrOf(p,p.role), lv = p.lv||0, cost = 40+25*lv, xc = 5+5*lv;
+    const up = coach ? `<button class="mini up" data-up="${k}"${(lv>=20||wallet.coins<cost||wallet.xp<xc)?' disabled':''}>${lv>=20 ? 'MAX' : `+1 <i class="coin sm"></i>${cost} <i class="xpi sm">XP</i>${xc}`}</button>` : '';
+    return `<div class="prow${coach?' cm':''}${inXI.has(k)?' xi':''}${selSlot!=null && s.xi[selSlot]===k?' pick':''}" data-k="${k}"><span class="n">#${p.num}</span><span>${nm}</span><span class="pos">${LBL[p.role]}</span><b class="t-${tierOf(ov)}">${ov}</b><button class="mini" data-ed="${k}" title="Badili jina">${editIdx===k?'&#10003;':'&#9998;'}</button>${up}</div>`;
+  }).join('');
+  $('#sqStr').textContent = `Nguvu ya kikosi: ${Math.round(35+userStrength()*60)}`;
+  renderWallet();
+  if(editIdx!=null){ const el = $('#edIn'); if(el){ el.focus(); el.select(); } }
+}
+function upgrade(k){
+  const p = season.squad[k], lv = p.lv||0, cost = 40+25*lv, xc = 5+5*lv;
+  if(lv>=20){ sqMsg('Mchezaji huyu amefika kiwango cha juu.'); return; }
+  if(wallet.coins<cost || wallet.xp<xc){ sqMsg('Huna sarafu au XP za kutosha.'); return; }
+  wallet.coins -= cost; wallet.xp -= xc; saveWallet();
+  p.o = Math.min(.99, p.o+1/60); p.lv = lv+1; saveSeason();
+  sqMsg(`${p.name} amepanda hadi ${ovrOf(p,p.role)}.`); renderSquad();
+}
+function saveEdit(){
+  if(editIdx==null) return; const el = $('#edIn'); const v = el ? el.value.trim() : '';
+  if(v) season.squad[editIdx].name = v; editIdx = null; saveSeason(); renderSquad();
+}
+$('#lp').addEventListener('click', e => {
+  const b = e.target.closest('.slot'); if(!b) return; const i = +b.dataset.i, s = season;
+  if(selSlot==null){ selSlot = i; sqMsg('Chagua mchezaji kwenye orodha au nafasi nyingine ili kubadilishana.'); }
+  else if(selSlot===i){ selSlot = null; sqMsg(''); }
+  else {
+    const a = s.xi[selSlot], c = s.xi[i];
+    if(!legalSwap(selSlot,c) || !legalSwap(i,a)) sqMsg('Golikipa anacheza langoni tu.');
+    else { s.xi[selSlot] = c; s.xi[i] = a; selSlot = null; sqMsg(''); saveSeason(); }
+  }
+  renderSquad();
+});
+$('#plist').addEventListener('click', e => {
+  const s = season, up = e.target.closest('[data-up]'); if(up){ upgrade(+up.dataset.up); return; }
+  const ed = e.target.closest('[data-ed]');
+  if(ed){ const k = +ed.dataset.ed; if(editIdx===k) saveEdit(); else { editIdx = k; renderSquad(); } return; }
+  if(e.target.id==='edIn') return;
+  const row = e.target.closest('.prow'); if(!row) return; const k = +row.dataset.k;
+  if(selSlot==null){ const i = s.xi.indexOf(k); if(i>=0){ selSlot = i; sqMsg('Chagua mchezaji wa kuchukua nafasi hii.'); } else sqMsg('Bonyeza nafasi uwanjani kwanza, kisha mchezaji wa benchi.'); renderSquad(); return; }
+  const j = s.xi.indexOf(k), old = s.xi[selSlot];
+  if(!legalSwap(selSlot,k) || (j>=0 && !legalSwap(j,old))){ sqMsg('Golikipa anacheza langoni tu.'); return; }
+  if(j>=0) s.xi[j] = old; s.xi[selSlot] = k; selSlot = null; sqMsg(''); saveSeason(); renderSquad();
+});
+$('#plist').addEventListener('keydown', e => { if(e.target.id==='edIn'){ if(e.key==='Enter') saveEdit(); if(e.key==='Escape'){ editIdx = null; renderSquad(); } } });
+$('#fSel').onchange = e => { season.f = e.target.value; season.xi = autoXI(season.squad, season.f); selSlot = null; saveSeason(); sqMsg(''); renderSquad(); };
+$('#sqAuto').onclick = () => { season.xi = autoXI(season.squad, season.f); selSlot = null; saveSeason(); sqMsg('Kikosi bora kimechaguliwa.'); renderSquad(); };
+$('#sqCoach').onclick = () => { coach = !coach; $('#sqCoach').classList.toggle('on',coach); sqMsg(coach ? 'Hali ya makocha: bonyeza +1 kumpandisha mchezaji.' : ''); renderSquad(); };
+$('#sqBack').onclick = () => { renderHub(); show('hub'); };
+$('#impGo').onclick = () => {
+  const lines = $('#impTxt').value.split('\n').map(l => l.trim()).filter(Boolean), t = T[season.team], out = []; let bad = 0;
+  for(const l of lines){
+    const m = l.match(/^(\d+)?[\s|,;.-]*([^|,;]+?)[\s|,;-]+(GK|GKP|DF|DEF|MF|MID|FW|FWD|D|M|F)\s*$/i);
+    if(!m){ bad++; continue; }
+    const pos = m[3].toUpperCase(), role = pos.startsWith('G') ? 'GK' : pos.startsWith('D') ? 'D' : pos.startsWith('M') ? 'M' : 'F';
+    out.push(mkPlayer(t, +m[1] || 40+out.length, m[2].trim(), role));
+  }
+  if(out.length<11 || !out.some(p => p.role==='GK')){ sqMsg('Orodha inahitaji angalau wachezaji 11 na golikipa mmoja.'); return; }
+  season.squad = out; season.xi = autoXI(out, season.f); selSlot = null; editIdx = null; saveSeason();
+  sqMsg(`Wachezaji ${out.length} wamewekwa${bad?`, mistari ${bad} imeshindwa kusomeka`:''}.`); renderSquad();
+};
+
+/* ---------- CAF competitions ---------- */
+const CAF_STAGES = ['Hatua ya 16','Robo fainali','Nusu fainali','Fainali'];
+let CUP = 'caf';
+const CC = () => season[CUP];
+const cafName = c => c==='FA' ? 'Kombe la FA (ASFC)' : c==='CL' ? 'Ligi ya Mabingwa Afrika' : 'Kombe la Shirikisho Afrika';
+const cafTies = () => CC().stages[CC().stage];
+const cafLegs = () => (CUP==='fa' || CC().stage===3) ? 1 : 2;
+function cafStart(){
+  const rows = sortedTable(), pos = rows.findIndex(r => r.t.id===season.team)+1;
+  const comp = pos<=2 ? 'CL' : 'CC';
+  const tz = (comp==='CL' ? rows.slice(0,2) : rows.slice(2,4)).map(r => r.t.id);
+  if(!tz.includes(season.team)) tz[tz.length-1] = season.team;
+  const pool = shuffle(FOREIGN[comp].map(x => x[0]));
+  const order = [[tz[0],pool[0]],null,null,null,[tz[1],pool[1]],null,null,null], rest = pool.slice(2);
+  for(let i=0;i<8;i++) if(!order[i]){ order[i] = [rest.pop(), rest.pop()]; }
+  season[CUP] = {comp, stage:0, leg:0, stages:[order.map(([a,b]) => ({a,b,l1:null,l2:null,w:null,pen:false}))], done:false, champion:null, wild:!!(pos>4)};
+  saveSeason();
+}
+function faStart(){
+  const ids = shuffle(TEAMS.map(t => t.id));
+  season.fa = {comp:'FA', stage:0, leg:0, stages:[Array.from({length:8},(x,k) => ({a:ids[2*k],b:ids[2*k+1],l1:null,l2:null,w:null,pen:false}))], done:false, champion:null};
+  saveSeason();
+}
+function cafUserTie(){ return cafTies().find(t => t.a===season.team || t.b===season.team); }
+function cafHost(t){ return (cafLegs()===1 || CC().leg===0) ? t.a : t.b; }
+function cafPlayLeg(userScore){
+  const caf = CC();
+  for(const t of cafTies()){
+    let s;
+    if(userScore && (t.a===season.team || t.b===season.team)) s = userScore;
+    else { const host = cafHost(t), guest = host===t.a ? t.b : t.a; const [hg,gg] = simScore(host,guest); s = host===t.a ? [hg,gg] : [gg,hg]; }
+    if(caf.leg===0) t.l1 = s; else t.l2 = s;
+  }
+  if(caf.leg < cafLegs()-1){ caf.leg++; saveSeason(); return; }
+  for(const t of cafTies()){
+    const ga = (t.l1?t.l1[0]:0)+(t.l2?t.l2[0]:0), gb = (t.l1?t.l1[1]:0)+(t.l2?t.l2[1]:0);
+    if(ga!==gb) t.w = ga>gb ? t.a : t.b;
+    else { t.pen = true; const pa = clamp(.5+(sr(t.a)-sr(t.b))*.6,.3,.7); t.w = Math.random()<pa ? t.a : t.b; }
+  }
+  if(caf.stage===3){ caf.done = true; caf.champion = cafTies()[0].w; }
+  else {
+    const w = cafTies().map(t => t.w), next = [];
+    for(let i=0;i<w.length;i+=2) next.push({a:w[i],b:w[i+1],l1:null,l2:null,w:null,pen:false});
+    caf.stages.push(next); caf.stage++; caf.leg = 0;
+  }
+  saveSeason();
+}
+function cafPlayed(hg,ag){
+  const t = cafUserTie(), s = cafHost(t)===t.a ? [hg,ag] : [ag,hg];
+  cafPlayLeg(s); renderCaf(); show('caf');
+}
+function tieHTML(t,showWin){
+  const f = x => x ? `${x[0]}-${x[1]}` : '';
+  const done = !!t.w, ga = (t.l1?t.l1[0]:0)+(t.l2?t.l2[0]:0), gb = (t.l1?t.l1[1]:0)+(t.l2?t.l2[1]:0);
+  const legs = [f(t.l1),f(t.l2)].filter(Boolean).join(' &middot; ');
+  const mid = done ? `${ga}-${gb}${t.pen?' (pen)':''}` : (t.l1 ? f(t.l1) : 'vs');
+  return `<div class="tie${(t.a===season.team||t.b===season.team)?' me':''}"><span class="a${done&&t.w===t.a?' w':''}">${T[t.a].name}</span><span class="sc">${mid}${done&&legs?`<small>${legs}</small>`:''}</span><span class="b${done&&t.w===t.b?' w':''}">${T[t.b].name}</span></div>`;
+}
+function renderCaf(){
+  const caf = CC(), me = T[season.team];
+  $('#cafTitle').textContent = cafName(caf.comp);
+  $('#cafStage').textContent = caf.done ? 'Mashindano yamekwisha' : `${CAF_STAGES[caf.stage]}${cafLegs()>1 ? (caf.leg===0 ? ' · mechi ya kwanza' : ' · marudiano') : ' · mechi moja'}`;
+  $('#cafCurT').textContent = CAF_STAGES[Math.min(caf.stage,3)];
+  $('#cafCur').innerHTML = cafTies().map(t => tieHTML(t)).join('');
+  $('#cafPast').innerHTML = caf.stages.slice(0, caf.stage + (caf.done?0:0)).map((st,i) => i===caf.stage ? '' : `<h3 style="margin:10px 0 2px">${CAF_STAGES[i]}</h3>` + st.map(t => tieHTML(t)).join('')).join('') || '<div class="note">Bado hakuna.</div>';
+  const act = $('#cafAct');
+  if(caf.done){
+    const yours = caf.champion===season.team;
+    act.innerHTML = `<div class="eyebrow">Bingwa</div><div class="trophy">${T[caf.champion].name}</div><p class="lead" style="margin:8px 0 14px">${yours?'Hongera! Umeshinda kombe.':`${me.name} hawakushinda kombe.`}</p><button class="btn" id="cafNew">Msimu mpya</button>`;
+    $('#cafNew').onclick = () => { newSeason(season.team, true); renderHub(); show('hub'); };
+    return;
+  }
+  const ut = cafUserTie();
+  if(ut){
+    const host = cafHost(ut), home = host===season.team;
+    const opp = T[ut.a===season.team ? ut.b : ut.a];
+    act.innerHTML = `<div class="eyebrow">Mechi yako</div><h2 style="margin:6px 0 4px">${home?'Nyumbani':'Ugenini'} dhidi ya ${opp.name}</h2><p class="note" style="margin:0 0 14px">${cafLegs()>1 ? 'Mshindi anapatikana kwa jumla ya magoli ya mechi mbili. Sare ikiendelea, ni mikwaju ya penalti.' : 'Mechi moja. Sare ikitokea, ni mikwaju ya penalti.'}</p><div class="row"><button class="btn" id="cafPlay">Cheza mechi</button><button class="btn ghost" id="cafSim">Iga matokeo</button></div>`;
+    $('#cafPlay').onclick = () => { const g = cafHost(ut), a = g===ut.a ? ut.b : ut.a; startMatch(g, a, {kind:'caf'}); };
+    $('#cafSim').onclick = () => { const g = cafHost(ut), a = g===ut.a ? ut.b : ut.a; const [x,y] = simScore(g,a); cafPlayed(x,y); };
+  } else {
+    act.innerHTML = `<div class="eyebrow">Umetolewa</div><p class="lead" style="margin:6px 0 14px">${me.name} wametolewa kwenye mashindano. Unaweza kuendelea kutazama hadi fainali.</p><div class="row"><button class="btn" id="cafNext">Iga hatua inayofuata</button><button class="btn ghost" id="cafAll">Maliza mashindano</button></div>`;
+    $('#cafNext').onclick = () => { const st = CC().stage; do cafPlayLeg(null); while(CC().stage===st && !CC().done); renderCaf(); };
+    $('#cafAll').onclick = () => { while(!CC().done) cafPlayLeg(null); renderCaf(); };
+  }
+}
+$('#cafBack').onclick = () => { renderHub(); show('hub'); };
+
+/* ---------- Input ---------- */
+function fireShoot(){ if(!M || !M.charging) return; M.act = {t:'shoot', pw:.5+.5*M.charge}; M.charging = false; M.charge = 0; }
+function passDown(){ if(M && M.passT==null) M.passT = performance.now(); }
+function passUp(){ if(!M || M.passT==null) return; const held = performance.now()-M.passT; M.passT = null; M.act = {t: held>320 ? 'through' : 'pass'}; }
+function shootDown(){ if(M && !M.charging){ M.charging = true; M.charge = 0; } }
+addEventListener('keydown', e => {
+  if(!M) return;
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+  keys[e.code] = true;
+  if(e.repeat) return;
+  if(e.code==='Space') passDown();
+  if(e.code==='KeyX') M.act = {t:'through'};
+  if(e.code==='KeyZ') shootDown();
+  if(e.code==='KeyC') M.act = {t:'switch'};
+  if(e.code==='KeyV') M.act = {t:'long'};
+  if(e.code==='KeyB') M.act = {t:'tackle'};
+  if(e.code==='KeyP' || e.code==='Escape') togglePause();
+});
+addEventListener('keyup', e => {
+  keys[e.code] = false;
+  if(e.code==='Space') passUp();
+  if(e.code==='KeyZ') fireShoot();
+});
+const pbtn = (id, down, up) => { const el = $(id); el.addEventListener('pointerdown', e => { e.preventDefault(); el.setPointerCapture(e.pointerId); down(); }); ['pointerup','pointercancel'].forEach(t => el.addEventListener(t, up)); };
+(function(){
+  const el = $('#bPass'); let had = false;
+  el.addEventListener('pointerdown', e => { e.preventDefault(); el.setPointerCapture(e.pointerId); if(!M) return; had = !!(M.ball.owner && M.ball.owner===M.ctrl); if(had) passDown(); else M.btnSprint = true; });
+  ['pointerup','pointercancel'].forEach(t => el.addEventListener(t, () => { if(!M){ had = false; return; } if(had) passUp(); else M.btnSprint = false; had = false; }));
+})();
+pbtn('#bShoot', shootDown, fireShoot);
+function togglePause(){ if(!M || M.over) return; M.paused = !M.paused; $('#bPause').textContent = M.paused ? 'Endelea' : 'Pumzika'; }
+$('#bPause').onclick = togglePause;
+$('#bFull').onclick = () => { if(document.fullscreenElement) document.exitFullscreen().catch(() => {}); else document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {}); };
+document.addEventListener('fullscreenchange', () => setTimeout(resize, 80));
+pbtn('#bLong', () => { if(M) M.act = {t:'long'}; }, () => {});
+pbtn('#bSprint', () => { if(M) M.btnSprint = true; }, () => { if(M) M.btnSprint = false; });
+(function(){
+  const j = $('#joy'), k = $('#knob'); let id = null;
+  function mv(e){
+    const r = j.getBoundingClientRect(), R = r.width/2;
+    let dx = e.clientX-(r.left+R), dy = e.clientY-(r.top+R); const l = Math.hypot(dx,dy);
+    if(l>R){ dx = dx/l*R; dy = dy/l*R; }
+    joy.x = dx/R; joy.y = dy/R; k.style.transform = `translate(${dx}px,${dy}px)`;
+  }
+  j.addEventListener('pointerdown', e => { id = e.pointerId; j.setPointerCapture(id); mv(e); });
+  j.addEventListener('pointermove', e => { if(e.pointerId===id) mv(e); });
+  const end = e => { if(e.pointerId===id){ id = null; joy.x = joy.y = 0; k.style.transform = ''; } };
+  j.addEventListener('pointerup', end); j.addEventListener('pointercancel', end);
+})();
+
+renderMenu(); show('menu');
+window.__dbg = {get season(){return season;}, cafStart, faStart, cafPlayLeg, completeRound, simScore, renderCaf, renderSquad, startMatch, newSeason:id => newSeason(id), get M(){return M;}, step};
+</script>
+
+<script>if("serviceWorker" in navigator && location.protocol.startsWith("http")){addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));}</script>
+</body></html>

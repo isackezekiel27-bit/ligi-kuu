@@ -1,0 +1,26 @@
+{
+  "name": "Ligi Kuu Sim",
+  "short_name": "Ligi Kuu",
+  "description": "Mchezo wa soka wa Ligi Kuu Tanzania Bara, unachezwa offline",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#06163a",
+  "theme_color": "#06163a",
+  "lang": "sw",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
